@@ -52,8 +52,8 @@ struct VeloxAudioClientActivationParams {
 };
 #else
 constexpr const wchar_t* kVirtualAudioDeviceProcessLoopback = VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK;
-constexpr DWORD kActivationTypeProcessLoopback = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
-constexpr DWORD kProcessLoopbackModeExcludeTree = PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE;
+constexpr AUDIOCLIENT_ACTIVATION_TYPE kActivationTypeProcessLoopback = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
+constexpr PROCESS_LOOPBACK_MODE kProcessLoopbackModeExcludeTree = PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE;
 using VeloxAudioClientActivationParams = AUDIOCLIENT_ACTIVATION_PARAMS;
 #endif
 

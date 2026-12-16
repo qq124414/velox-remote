@@ -5,9 +5,9 @@ use rand::{Rng, SeedableRng};
 use vx_protocol::{
     blake3_hash, blake3_verify, compress_lz4, decode_control, decompress_lz4, encode_control,
     parse_datagram_kind, AudioDatagramHeader, ControlMessage, CursorDatagramHeader, DatagramKind,
-    FecConfig, FecEncoder, FecOutput, FecReassembler, PingPongHeader, PliReason,
-    PointerDatagramHeader, RelayDatagramHeader, VideoShardHeader, MAX_DATAGRAM_MTU, VX_CODEC_HEVC,
-    VX_FRAME_HDR10, VX_FRAME_KEYFRAME, VX_FRAME_YUV444,
+    FecConfig, FecEncoder, FecOutput, FecReassembler, InputKind, InputPacket, PingPongHeader,
+    PliReason, PointerDatagramHeader, RelayDatagramHeader, VideoShardHeader, MAX_DATAGRAM_MTU,
+    VX_CODEC_HEVC, VX_FRAME_HDR10, VX_FRAME_KEYFRAME, VX_FRAME_YUV444,
 };
 
 #[test]

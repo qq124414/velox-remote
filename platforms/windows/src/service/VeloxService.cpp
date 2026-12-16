@@ -52,6 +52,15 @@ struct QueuedInputItem {
 
 constexpr wchar_t kWorkerStopEventName[] = L"Global\\VeloxRemoteSvc_StopWorker";
 
+void AttachThreadToInputDesktop() noexcept {
+    HDESK input_desk = OpenInputDesktop(0, FALSE, GENERIC_ALL);
+    if (input_desk != nullptr) {
+        if (!SetThreadDesktop(input_desk)) {
+            CloseDesktop(input_desk);
+        }
+    }
+}
+
 std::atomic<HANDLE> g_console_stop_event{nullptr};
 
 BOOL WINAPI WorkerConsoleCtrlHandler(DWORD ctrl_type) {
@@ -443,9 +452,7 @@ void WINAPI VeloxService::ServiceMain(DWORD /*argc*/, LPWSTR* /*argv*/) {
 }
 
 HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
-    if (wil::unique_hdesk desk(OpenInputDesktop(0, FALSE, GENERIC_ALL))) {
-        SetThreadDesktop(desk.get());
-    }
+    AttachThreadToInputDesktop();
 
     bridge::EngineConfig cfg{};
     cfg.os_type = "windows";
@@ -543,9 +550,7 @@ HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
                 item = std::move(input_queue.front());
                 input_queue.pop_front();
             }
-            if (wil::unique_hdesk desk(OpenInputDesktop(0, FALSE, GENERIC_ALL))) {
-                SetThreadDesktop(desk.get());
-            }
+            AttachThreadToInputDesktop();
             if (item.is_unicode_text) {
                 input.InjectUnicodeText(item.text);
             } else {

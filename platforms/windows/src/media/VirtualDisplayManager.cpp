@@ -4,6 +4,7 @@
 
 #include <devguid.h>
 #include <setupapi.h>
+#include <winioctl.h>
 
 #include <algorithm>
 #include <cwctype>

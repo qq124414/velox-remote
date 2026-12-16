@@ -271,7 +271,7 @@ namespace winrt::VeloxRemote::implementation
 
             TextBlock idLbl;
             idLbl.Text(::VeloxRemote::Utf8ToHstring(velox::bridge::VxCoreBridge::format_grouped_digits(dev.device_id, 3)));
-            idLbl.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+            idLbl.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
             idLbl.FontSize(12);
             Typography::SetNumeralAlignment(idLbl, FontNumeralAlignment::Tabular);
             idLbl.Foreground(::VeloxRemote::SurfaceKit::ThemeBrush(*this, L"VeloxTextSecondaryBrush"));

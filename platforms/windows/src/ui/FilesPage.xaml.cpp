@@ -413,7 +413,7 @@ namespace winrt::VeloxRemote::implementation
 
             TextBlock sizeLbl;
             sizeLbl.Text(entry.is_dir ? VXL(L"文件夹", L"Folder") : FormatFileSize(entry.size_bytes));
-            sizeLbl.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+            sizeLbl.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
             sizeLbl.FontSize(11.5);
             Typography::SetNumeralAlignment(sizeLbl, FontNumeralAlignment::Tabular);
             sizeLbl.VerticalAlignment(VerticalAlignment::Center);
@@ -690,7 +690,7 @@ namespace winrt::VeloxRemote::implementation
 
             TextBlock sizeLbl;
             sizeLbl.Text(item.is_dir ? VXL(L"文件夹", L"Folder") : FormatFileSize(item.size_bytes));
-            sizeLbl.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+            sizeLbl.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
             sizeLbl.FontSize(11.5);
             Typography::SetNumeralAlignment(sizeLbl, FontNumeralAlignment::Tabular);
             sizeLbl.VerticalAlignment(VerticalAlignment::Center);
@@ -893,7 +893,7 @@ namespace winrt::VeloxRemote::implementation
 
             TextBlock statText;
             statText.Text(::VeloxRemote::Utf8ToHstring(statStr));
-            statText.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+            statText.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
             statText.FontSize(11.5);
             Typography::SetNumeralAlignment(statText, FontNumeralAlignment::Tabular);
             statText.Foreground(::VeloxRemote::SurfaceKit::ThemeBrush(*this, L"VeloxTextSecondaryBrush"));

@@ -196,14 +196,15 @@ namespace VeloxRemote::Motion
     /// Applies critically damped progress scale animation on horizontal fill bar (X scale 0..1).
     inline void AnimateProgressScaleX(
         winrt::Microsoft::UI::Xaml::FrameworkElement const& barElement,
-        float normalizedProgress)
+        float normalizedProgress,
+        SpringSpec const& spec = Presets::TelemetryTick)
     {
         float const clamped = normalizedProgress < 0.0f ? 0.0f : (normalizedProgress > 1.0f ? 1.0f : normalizedProgress);
         auto visual = GetVisual(barElement);
         visual.CenterPoint({ 0.0f, static_cast<float>(barElement.ActualHeight()) * 0.5f, 0.0f });
         auto anim = CreateSpringVector3(
             visual.Compositor(),
-            Presets::TelemetryTick,
+            spec,
             { clamped, 1.0f, 1.0f });
         visual.StartAnimation(L"Scale", anim);
     }

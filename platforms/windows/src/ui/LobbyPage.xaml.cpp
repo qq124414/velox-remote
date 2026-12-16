@@ -539,7 +539,7 @@ namespace winrt::VeloxRemote::implementation
         hostName.Foreground(::VeloxRemote::SurfaceKit::ThemeBrush(*this, L"VeloxTextPrimaryBrush"));
         nameRow.Children().Append(hostName);
 
-        Ellipse statusDot;
+        winrt::Microsoft::UI::Xaml::Shapes::Ellipse statusDot;
         statusDot.Width(7);
         statusDot.Height(7);
         statusDot.VerticalAlignment(VerticalAlignment::Center);
@@ -562,7 +562,7 @@ namespace winrt::VeloxRemote::implementation
 
         TextBlock idText;
         idText.Text(::VeloxRemote::Utf8ToHstring(subLine));
-        idText.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+        idText.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
         idText.FontSize(12);
         Typography::SetNumeralAlignment(idText, FontNumeralAlignment::Tabular);
         idText.Foreground(::VeloxRemote::SurfaceKit::ThemeBrush(*this, L"VeloxTextSecondaryBrush"));
@@ -727,7 +727,7 @@ namespace winrt::VeloxRemote::implementation
         TextBox pinBox;
         pinBox.PlaceholderText(VXL(L"6 位验证码", L"6-digit code"));
         pinBox.MaxLength(7);
-        pinBox.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+        pinBox.FontFamily(winrt::Microsoft::UI::Xaml::Media::FontFamily(L"Cascadia Mono, Consolas"));
         Typography::SetNumeralAlignment(pinBox, FontNumeralAlignment::Tabular);
         dialog.Content(pinBox);
 

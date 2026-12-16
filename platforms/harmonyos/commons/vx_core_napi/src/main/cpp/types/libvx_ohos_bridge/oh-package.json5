@@ -1,0 +1,6 @@
+{
+  "name": "libvx_ohos_bridge.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "Velox Remote HarmonyOS NEXT native N-API C++ bridge declarations"
+}

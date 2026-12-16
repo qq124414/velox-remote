@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="velox_bg_canvas">#FF141414</color>
+    <color name="velox_bg_card">#FF1E1E22</color>
+    <color name="velox_accent_primary">#FFF5F5F7</color>
+    <color name="velox_accent_secondary">#FF1677FF</color>
+    <color name="velox_status_online">#FF4ADE80</color>
+</resources>

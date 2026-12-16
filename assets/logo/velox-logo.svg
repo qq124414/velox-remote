@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="velox-tile" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22242A"/>
+      <stop offset="100%" stop-color="#141416"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="236" fill="url(#velox-tile)"/>
+  <rect x="12" y="12" width="1000" height="1000" rx="224" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="6"/>
+  <rect x="2" y="2" width="1020" height="1020" rx="234" fill="none" stroke="#000000" stroke-opacity="0.35" stroke-width="4"/>
+  <path d="M 568.35 762.34 L 713.65 492.50 A 64.00 64.00 0 0 0 600.95 431.82 L 455.65 701.66 A 64.00 64.00 0 0 0 568.35 762.34 Z" fill="#A1A1AA"/>
+  <path d="M 231.65 346.34 L 455.65 762.34 A 64.00 64.00 0 0 0 568.35 701.66 L 344.35 285.66 A 64.00 64.00 0 0 0 231.65 346.34 Z" fill="#F5F5F7"/>
+  <circle cx="736" cy="316" r="64" fill="#1677FF"/>
+</svg>

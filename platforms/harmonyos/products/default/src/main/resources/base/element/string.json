@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Velox Remote ultra-low-latency cross-platform remote desktop & esports streaming client"
+    },
+    {
+      "name": "entry_ability_desc",
+      "value": "Velox Remote main multi-device entry ability"
+    },
+    {
+      "name": "entry_ability_label",
+      "value": "Velox Remote"
+    },
+    {
+      "name": "perm_background_reason",
+      "value": "Keeps active QUIC remote streaming audio and BLAKE3 file transfers alive when switching apps or multitasking."
+    },
+    {
+      "name": "perm_microphone_reason",
+      "value": "Captures low-latency microphone audio for remote voice passthrough to the connected host."
+    },
+    {
+      "name": "perm_pasteboard_reason",
+      "value": "Synchronizes system clipboard text seamlessly with the connected remote workstation."
+    }
+  ]
+}

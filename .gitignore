@@ -1,0 +1,83 @@
+# Rust / Cargo
+/target/
+**/target/
+**/*.rs.bk
+*.pdb
+Cargo.lock.bak
+
+# macOS / Xcode / SwiftPM
+.DS_Store
+.AppleDouble
+.LSOverride
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+*.xcarchive
+*.app/
+*.dmg
+*.pkg
+
+# Unified Installer Output
+/dist/
+
+# HarmonyOS NEXT / DevEco Studio / Hvigor
+.hvigor/
+.idea/
+.cxx/
+oh_modules/
+**/oh_modules/
+**/build/
+local.properties
+*.hap
+*.hsp
+*.app
+
+# Android / Gradle / NDK
+.gradle/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+local.properties
+
+# Windows / Visual Studio / WinUI / CMake / MSIX
+.vs/
+packages/
+out/
+x64/
+x86/
+ARM64/
+Debug/
+Release/
+AppPackages/
+BundleArtifacts/
+*.user
+*.suo
+*.vcxproj.filters.bak
+*.msix
+*.appx
+*.dll
+*.exe
+*.lib
+*.obj
+*.exp
+
+# Generated FFI / C artifacts
+*.a
+*.so
+*.dylib
+*.o
+
+# Logs & local env
+*.log
+.env
+.env.local
+.velox/

@@ -1,0 +1,11 @@
+{
+  "module": {
+    "name": "vx_core_napi",
+    "type": "har",
+    "deviceTypes": [
+      "phone",
+      "tablet",
+      "2in1"
+    ]
+  }
+}

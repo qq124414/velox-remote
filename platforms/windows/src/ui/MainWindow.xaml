@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="VeloxRemote.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:VeloxRemote"
+    Title="Velox Remote">
+
+    <!-- Native Windows 11 Mica Material (BaseAlt) -->
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootShellGrid" Background="{ThemeResource VeloxBgPrimaryBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Minimal, Quiet Mica-Integrated TitleBar -->
+        <Grid x:Name="AppTitleBar"
+              Grid.Row="0"
+              Height="42"
+              Padding="18,0,140,0"
+              Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                <!-- Exact 1:1 Vector Geometry from assets/logo/velox-mark.svg -->
+                <Viewbox Width="22" Height="22" VerticalAlignment="Center">
+                    <Canvas Width="1024" Height="1024">
+                        <Path Data="M 568.35 762.34 L 713.65 492.50 A 64.00 64.00 0 0 0 600.95 431.82 L 455.65 701.66 A 64.00 64.00 0 0 0 568.35 762.34 Z"
+                              Fill="{ThemeResource VeloxLogoSecondaryBrush}" />
+                        <Path Data="M 231.65 346.34 L 455.65 762.34 A 64.00 64.00 0 0 0 568.35 701.66 L 344.35 285.66 A 64.00 64.00 0 0 0 231.65 346.34 Z"
+                              Fill="{ThemeResource VeloxTextPrimaryBrush}" />
+                        <Path Data="M 672.00 316.00 A 64.00 64.00 0 1 0 800.00 316.00 A 64.00 64.00 0 1 0 672.00 316.00 Z"
+                              Fill="{ThemeResource VeloxBlueAccentBrush}" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock Text="Velox Remote"
+                           FontFamily="{StaticResource VeloxSansFont}"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource VeloxTextPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Clean Fluent NavigationView Rail -->
+        <NavigationView x:Name="MainNavView"
+                        Grid.Row="1"
+                        PaneDisplayMode="Auto"
+                        OpenPaneLength="208"
+                        CompactPaneLength="56"
+                        CompactModeThresholdWidth="640"
+                        ExpandedModeThresholdWidth="880"
+                        IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="False"
+                        IsPaneToggleButtonVisible="True"
+                        SelectionChanged="OnNavSelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="NavRemoteItem"
+                                    Tag="remote"
+                                    Content="远程控制"
+                                    IsSelected="True">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavDevicesItem"
+                                    Tag="devices"
+                                    Content="设备列表">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE977;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavFilesItem"
+                                    Tag="files"
+                                    Content="文件传输">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8B7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavSettingsItem"
+                                    Tag="settings"
+                                    Content="设置">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <!-- Quiet Single-Line Host Status Indicator at Sidebar Bottom -->
+            <NavigationView.PaneFooter>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="16,8,16,16"
+                            VerticalAlignment="Center">
+                    <Ellipse x:Name="SidebarHostDot"
+                             Width="7"
+                             Height="7"
+                             Fill="{ThemeResource VeloxSuccessBrush}"
+                             VerticalAlignment="Center" />
+                    <TextBlock x:Name="SidebarHostStateText"
+                               Text="被控已就绪"
+                               Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </NavigationView.PaneFooter>
+
+            <Frame x:Name="ContentFrame" />
+        </NavigationView>
+
+        <!-- Full-Bleed OLED Streaming Layer -->
+        <Grid x:Name="StreamLayerHost"
+              Grid.Row="0"
+              Grid.RowSpan="2"
+              Background="#FF000000"
+              Visibility="Collapsed">
+            <Frame x:Name="StreamFrame" />
+        </Grid>
+
+        <!-- Restrained Floating Toast -->
+        <Border x:Name="ToastBanner"
+                Grid.Row="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,24,24"
+                Padding="14,10,14,10"
+                CornerRadius="{StaticResource VeloxRadiusMd}"
+                Background="{ThemeResource VeloxCardBgBrush}"
+                BorderBrush="{ThemeResource VeloxCardBorderBrush}"
+                BorderThickness="1"
+                Visibility="Collapsed"
+                IsHitTestVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon x:Name="ToastIcon"
+                          Glyph="&#xE73E;"
+                          FontSize="13"
+                          Foreground="{ThemeResource VeloxTextPrimaryBrush}" />
+                <TextBlock x:Name="ToastMessageText"
+                           Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                           Foreground="{ThemeResource VeloxTextPrimaryBrush}" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

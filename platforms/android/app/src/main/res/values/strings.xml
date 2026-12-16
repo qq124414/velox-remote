@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Velox Remote</string>
+
+    <!-- Foreground service & PiP -->
+    <string name="notification_channel_stream_name">Remote Streaming &amp; Sync</string>
+    <string name="notification_channel_stream_desc">Keeps active remote sessions and file transfers running in the background or Picture-in-Picture.</string>
+    <string name="notification_stream_title">Velox Remote Session Active</string>
+    <string name="notification_stream_connected">Connected via %1$s · %2$d FPS · %3$s ms</string>
+    <string name="notification_stream_connecting">Connecting to remote device…</string>
+    <string name="notification_stream_action_disconnect">Disconnect</string>
+    <string name="notification_stream_action_return">Return to Stream</string>
+    <string name="pip_action_disconnect">Disconnect</string>
+    <string name="pip_action_toggle_audio">Toggle Audio</string>
+
+    <!-- Navigation -->
+    <string name="nav_remote">Remote</string>
+    <string name="nav_devices">Devices</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_settings">Settings</string>
+    <string name="sidebar_host_ready">Ready for control</string>
+    <string name="sidebar_host_standby">Host paused</string>
+
+    <!-- Lobby / Remote Control -->
+    <string name="lobby_title">Remote Control</string>
+    <string name="lobby_section_allow_control">Allow Control of This Device</string>
+    <string name="lobby_section_control_remote">Control a Remote Device</string>
+    <string name="lobby_section_devices">Nearby &amp; Saved Devices</string>
+    <string name="lobby_device_id_label">Device ID</string>
+    <string name="lobby_passcode_label">Passcode</string>
+    <string name="lobby_host_on">Ready</string>
+    <string name="lobby_host_off">Off</string>
+    <string name="lobby_input_target_hint">Enter partner Device ID or address</string>
+    <string name="lobby_input_pin_hint">Passcode</string>
+    <string name="lobby_action_connect">Connect</string>
+    <string name="lobby_action_instant_connect">Connect</string>
+    <string name="lobby_action_connecting">Connecting…</string>
+    <string name="lobby_action_loopback">Local Preview</string>
+    <string name="lobby_action_copy_id">Copy Device ID</string>
+    <string name="lobby_action_toggle_pin">Show or hide passcode</string>
+    <string name="lobby_action_refresh_pin">Refresh passcode</string>
+    <string name="lobby_action_edit_pin">Edit passcode</string>
+    <string name="lobby_action_files">File Transfer</string>
+    <string name="lobby_action_more">More options</string>
+    <string name="lobby_menu_trust">Trust Device</string>
+    <string name="lobby_menu_untrust">Remove Trust</string>
+    <string name="lobby_menu_remove">Remove</string>
+    <string name="lobby_badge_online">Online</string>
+    <string name="lobby_badge_offline">Offline</string>
+    <string name="lobby_badge_trusted">Trusted</string>
+    <string name="devices_filter_all">All</string>
+    <string name="devices_filter_lan">Local</string>
+    <string name="devices_filter_trusted">Trusted</string>
+    <string name="devices_badge_lan">LAN</string>
+    <string name="devices_badge_ipv6">Direct</string>
+    <string name="devices_badge_p2p">P2P</string>
+    <string name="devices_badge_relay">Relay</string>
+    <string name="lobby_empty_title">No nearby devices yet</string>
+    <string name="lobby_empty_subtitle">Open Velox on another device on the same network, or enter a 9-digit Device ID above.</string>
+    <string name="lobby_dialog_peer_pin_title">Connect to %1$s</string>
+    <string name="lobby_dialog_peer_pin_desc">Device ID %1$s · Enter the 6-digit passcode shown on the host.</string>
+    <string name="lobby_dialog_pin_field_label">6-Digit Passcode</string>
+    <string name="lobby_dialog_custom_pin_title">Set Custom Passcode</string>
+    <string name="lobby_dialog_custom_pin_label">6-digit passcode</string>
+    <string name="common_save">Save</string>
+    <string name="common_apply">Apply</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_grant">Grant</string>
+    <string name="common_refresh">Refresh</string>
+
+    <!-- Streaming & Floating HUD -->
+    <string name="hud_remote_host_fallback">Remote Host</string>
+    <string name="hud_action_pip">Picture-in-Picture</string>
+    <string name="hud_action_pin_telemetry">Pin performance overlay</string>
+    <string name="hud_action_collapse">Collapse</string>
+    <string name="hud_section_display">Display</string>
+    <string name="hud_section_audio_input">Audio &amp; Input</string>
+    <string name="hud_section_utilities">Utilities &amp; Shortcuts</string>
+    <string name="hud_preset_native">Auto</string>
+    <string name="hud_toggle_444">4:4:4 Color</string>
+    <string name="hud_toggle_hdr">HDR</string>
+    <string name="hud_toggle_virtual_display">Virtual Display</string>
+    <string name="hud_toggle_privacy_blank">Privacy Screen</string>
+    <string name="hud_monitors_label">Monitors</string>
+    <string name="hud_host_audio_on">Host Audio On</string>
+    <string name="hud_host_audio_muted">Host Muted</string>
+    <string name="hud_local_sound_on">Sound On</string>
+    <string name="hud_local_sound_muted">Sound Muted</string>
+    <string name="hud_mic_on">Mic On</string>
+    <string name="hud_mic_off">Mic Off</string>
+    <string name="hud_mode_trackpad">Trackpad</string>
+    <string name="hud_mode_direct">Touch</string>
+    <string name="hud_mode_gamepad">Gamepad</string>
+    <string name="hud_mode_keyboard">Keyboard</string>
+    <string name="hud_action_clipboard">Clipboard</string>
+    <string name="hud_action_send_file">Send File</string>
+    <string name="hud_action_keyframe">Refresh Frame</string>
+    <string name="hud_action_mouse_lock">Mouse Lock</string>
+    <string name="hud_action_mouse_locked">Mouse Locked</string>
+    <string name="hud_action_disconnect">Disconnect</string>
+    <string name="hud_metric_fps">FPS</string>
+    <string name="hud_metric_enc">Enc</string>
+    <string name="hud_metric_dec">Dec</string>
+    <string name="hud_metric_rtt">RTT</string>
+    <string name="hud_metric_bitrate">Bitrate</string>
+    <string name="hud_metric_loss">Loss</string>
+    <string name="hud_metric_fec">FEC</string>
+
+    <!-- File Transfer -->
+    <string name="files_title">File Transfer</string>
+    <string name="files_connected_status">Connected to %1$s</string>
+    <string name="files_disconnected_status">Connect to a device to send or receive files.</string>
+    <string name="files_picker_title">Choose a file to send</string>
+    <string name="files_picker_subtitle">Transfers use integrity verification automatically.</string>
+    <string name="files_receive_folder_label">Save folder</string>
+    <string name="files_change_folder">Change</string>
+    <string name="files_dialog_folder_title">Save Directory</string>
+    <string name="files_dialog_folder_label">Directory path</string>
+    <string name="files_queue_title">Transfers</string>
+    <string name="files_empty_title">No transfers yet</string>
+    <string name="files_empty_subtitle">Sent and received files appear here with live progress.</string>
+    <string name="files_direction_upload">Upload</string>
+    <string name="files_direction_download">Download</string>
+    <string name="files_badge_verified">Verified</string>
+    <string name="files_badge_failed">Failed</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_identity">Identity &amp; Security</string>
+    <string name="settings_device_name_label">Device Name</string>
+    <string name="settings_custom_pin_label">Custom 6-Digit Passcode</string>
+    <string name="settings_auto_hide_pin_title">Hide passcode by default</string>
+    <string name="settings_auto_hide_pin_desc">Mask passcode digits on the home screen until revealed</string>
+    <string name="settings_trusted_devices_label">Trusted Devices</string>
+    <string name="settings_revoke_trust">Remove trust</string>
+
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_pin_telemetry_title">Pin mini stats in stream</string>
+    <string name="settings_pin_telemetry_desc">Keep a compact FPS and latency pill visible while streaming</string>
+    <string name="settings_hud_opacity_title">Idle floating button opacity</string>
+
+    <string name="settings_section_video">Video &amp; Decoding</string>
+    <string name="settings_codec_label">Preferred Codec</string>
+    <string name="settings_codec_auto">Auto</string>
+    <string name="settings_default_preset_label">Default Display Preset</string>
+    <string name="settings_max_bitrate_title">Max Bitrate</string>
+    <string name="settings_default_444_title">Enable 4:4:4 by default</string>
+    <string name="settings_default_444_desc">Preserve full chroma resolution for sharp text</string>
+    <string name="settings_default_hdr_title">Enable HDR by default</string>
+    <string name="settings_default_hdr_desc">Use 10-bit wide color output when host supports it</string>
+
+    <string name="settings_section_network">Network &amp; Relay</string>
+    <string name="settings_relay_label">Relay Server</string>
+    <string name="settings_relay_hint">relay.example.com:47990</string>
+    <string name="settings_port_label">Listen Port</string>
+    <string name="settings_ipv6_title">Prefer IPv6 Direct</string>
+    <string name="settings_ipv6_desc">Use direct IPv6 routing when available</string>
+    <string name="settings_mdns_title">Local Network Discovery</string>
+    <string name="settings_mdns_desc">Automatically find nearby devices on the same Wi-Fi</string>
+
+    <string name="settings_section_touch">Touch &amp; Trackpad</string>
+    <string name="settings_touch_sensitivity">Pointer Sensitivity</string>
+    <string name="settings_touch_scroll_speed">Two-Finger Scroll Speed</string>
+    <string name="settings_touch_inertia">Scroll Inertia</string>
+    <string name="settings_touch_natural_title">Natural Scrolling</string>
+    <string name="settings_touch_natural_desc">Content follows finger movement direction</string>
+    <string name="settings_touch_tap_title">Tap to Click</string>
+    <string name="settings_touch_tap_desc">Single tap for left click, two-finger tap for right click</string>
+
+    <string name="settings_section_diagnostics">System &amp; Network Diagnostics</string>
+    <string name="settings_diag_engine">Native Core</string>
+    <string name="settings_diag_network">Local Network</string>
+    <string name="settings_diag_decoder">Video Decoder (AMediaCodec)</string>
+    <string name="settings_diag_codecs">Hardware Codecs &amp; Frames</string>
+    <string name="settings_diag_display">Display Refresh</string>
+    <string name="settings_diag_audio">Audio Output (AAudio)</string>
+    <string name="settings_diag_multicast">LAN Multicast Lock</string>
+    <string name="settings_diag_pip">Picture-in-Picture</string>
+    <string name="settings_diag_mic">Microphone Permission</string>
+    <string name="settings_diag_loaded">Loaded</string>
+    <string name="settings_diag_unavailable">Unavailable</string>
+    <string name="settings_diag_supported">Supported</string>
+    <string name="settings_diag_unsupported">Not Supported</string>
+    <string name="settings_diag_acquired">Active</string>
+    <string name="settings_diag_released">Standby</string>
+    <string name="settings_diag_granted">Granted</string>
+    <string name="settings_diag_not_granted">Not Granted</string>
+
+    <!-- Snackbar events -->
+    <string name="event_file_received">Received %1$s</string>
+    <string name="event_file_received_verified">Received %1$s (Verified)</string>
+    <string name="event_file_sent">Sent %1$s</string>
+    <string name="event_file_sent_verified">Sent %1$s (Verified)</string>
+    <string name="event_clipboard_updated">Clipboard synced from host</string>
+    <string name="event_clipboard_image_updated">Image synced from host clipboard</string>
+    <string name="event_clipboard_files_updated">Remote files ready to paste</string>
+    <string name="event_device_id_copied">Device ID copied</string>
+
+    <!-- §7.4 Extended Phase B: Bidirectional File Manager -->
+    <string name="files_pane_local">Local Files</string>
+    <string name="files_pane_remote">Remote Files</string>
+    <string name="files_pane_local_short">Local</string>
+    <string name="files_pane_remote_short">Remote</string>
+    <string name="files_action_upload">Upload</string>
+    <string name="files_action_download">Download</string>
+    <string name="files_action_parent">Up</string>
+    <string name="files_action_pick_saf">Pick File</string>
+    <string name="files_queue_pause">Pause</string>
+    <string name="files_queue_resume">Resume</string>
+    <string name="files_queue_cancel">Cancel</string>
+    <string name="files_queue_active_summary">%1$d active</string>
+    <string name="files_queue_paused">Paused</string>
+    <string name="files_queue_cancelled">Cancelled</string>
+    <string name="files_remote_empty_title">No Remote Connection</string>
+    <string name="files_remote_empty_subtitle">Connect to a device to browse and transfer files</string>
+    <string name="files_local_empty_title">Folder is empty</string>
+    <string name="files_local_empty_subtitle">Tap Pick File to send documents from anywhere on your device.</string>
+    <string name="files_root_label">Root</string>
+
+    <!-- §7.4 Extended Phase B: Custom Virtual Keymap Editor -->
+    <string name="keymap_preset_gamepad">Gamepad</string>
+    <string name="keymap_preset_fps">FPS</string>
+    <string name="keymap_preset_moba">MOBA</string>
+    <string name="keymap_preset_office">Office</string>
+    <string name="keymap_preset_new">New Preset</string>
+    <string name="keymap_editor_title">Edit Keymap</string>
+    <string name="keymap_editor_add">Add Key / Macro</string>
+    <string name="keymap_editor_size">Size</string>
+    <string name="keymap_editor_opacity">Opacity</string>
+    <string name="keymap_editor_reset">Reset</string>
+    <string name="keymap_editor_save">Save</string>
+    <string name="keymap_editor_delete">Delete</string>
+    <string name="keymap_editor_label_hint">Button label</string>
+    <string name="keymap_editor_preset_name_hint">Preset name</string>
+    <string name="keymap_editor_saved">Keymap saved</string>
+
+    <!-- §7.4 Extended Phase B: Device WOL & Power -->
+    <string name="device_menu_wol">Wake Device</string>
+    <string name="device_menu_wol_sent">Wake signal sent</string>
+    <string name="device_menu_wol_dialog_title">Wake on LAN</string>
+    <string name="device_menu_wol_mac_hint">MAC address (e.g. AA:BB:CC:DD:EE:FF)</string>
+    <string name="device_menu_trust">Trust Device</string>
+    <string name="device_menu_untrust">Revoke Trust</string>
+    <string name="device_menu_remove">Remove Device</string>
+
+    <!-- §7.4 Extended Phase B: Streaming HUD Extended -->
+    <string name="hud_section_input">Input</string>
+    <string name="hud_section_tools">Tools</string>
+    <string name="hud_display_all_monitors">All Displays</string>
+    <string name="hud_display_virtual_extend">Virtual Display</string>
+    <string name="hud_display_privacy_lock">Privacy Lock</string>
+    <string name="hud_input_swap_cmd_ctrl">Smart Cmd/Ctrl Swap</string>
+    <string name="hud_input_soft_keyboard">Keyboard Input</string>
+    <string name="hud_input_auto_mouse_lock">Auto Pointer Lock</string>
+    <string name="hud_input_gyro_assist">Gyro Aiming</string>
+    <string name="hud_input_keymap_mode">Keymap</string>
+    <string name="hud_tools_screenshot">Screenshot</string>
+    <string name="hud_tools_screenshot_saved">Screenshot saved to Photos</string>
+    <string name="hud_tools_screenshot_failed">Unable to capture screenshot</string>
+    <string name="hud_tools_record_start">Record</string>
+    <string name="hud_tools_record_stop">Stop Recording</string>
+    <string name="hud_tools_record_saved">Recording saved to Movies</string>
+    <string name="hud_tools_record_failed">Unable to start recording</string>
+    <string name="hud_tools_voice_talk">Voice Talk</string>
+    <string name="hud_tools_voice_listen">Listen Only</string>
+    <string name="hud_tools_voice_mute">Muted</string>
+    <string name="hud_power_menu">Remote Power</string>
+    <string name="hud_power_lock">Lock Screen</string>
+    <string name="hud_power_sleep">Sleep</string>
+    <string name="hud_power_reboot">Restart</string>
+    <string name="hud_power_shutdown">Shut Down</string>
+    <string name="hud_power_confirm_title">Confirm Remote Power Action</string>
+    <string name="hud_power_confirm_reboot">Restart the remote host now?</string>
+    <string name="hud_power_confirm_shutdown">Shut down the remote host now?</string>
+    <string name="hud_power_sent">Power command sent</string>
+    <string name="hud_status_reconnecting">Reconnecting…</string>
+    <string name="hud_ime_placeholder">Type text (CJK &amp; symbols supported)…</string>
+
+    <!-- Extended Settings -->
+    <string name="settings_swap_cmd_ctrl_title">Smart Cmd/Ctrl Mapping</string>
+    <string name="settings_swap_cmd_ctrl_desc">Automatically swap Command and Control across macOS and Windows hosts</string>
+    <string name="settings_auto_match_res_title">Auto-Match Screen Resolution</string>
+    <string name="settings_auto_match_res_desc">Request host display sizing aligned with this device</string>
+    <string name="settings_auto_reconnect_title">Auto-Reconnect</string>
+    <string name="settings_auto_reconnect_desc">Automatically recover active sessions across brief network drops</string>
+    <string name="settings_auto_pointer_lock_title">Auto FPS Pointer Lock</string>
+    <string name="settings_auto_pointer_lock_desc">Capture hardware mouse automatically when host locks cursor in games</string>
+</resources>

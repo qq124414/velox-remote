@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Velox 远程</string>
+
+    <!-- Foreground service & PiP -->
+    <string name="notification_channel_stream_name">远程控制与传输</string>
+    <string name="notification_channel_stream_desc">在后台或画中画模式下保持远程连接与文件传输稳定运行。</string>
+    <string name="notification_stream_title">正在远程连接</string>
+    <string name="notification_stream_connected">%1$s 已连接 · %2$d FPS · %3$s ms</string>
+    <string name="notification_stream_connecting">正在建立连接…</string>
+    <string name="notification_stream_action_disconnect">断开连接</string>
+    <string name="notification_stream_action_return">返回画面</string>
+    <string name="pip_action_disconnect">断开连接</string>
+    <string name="pip_action_toggle_audio">切换声音</string>
+
+    <!-- Navigation -->
+    <string name="nav_remote">远程控制</string>
+    <string name="nav_devices">设备列表</string>
+    <string name="nav_files">文件传输</string>
+    <string name="nav_settings">设置</string>
+    <string name="sidebar_host_ready">被控已就绪</string>
+    <string name="sidebar_host_standby">被控已暂停</string>
+
+    <!-- Lobby / Remote Control -->
+    <string name="lobby_title">远程控制</string>
+    <string name="lobby_section_allow_control">允许控制本机</string>
+    <string name="lobby_section_control_remote">远程控制设备</string>
+    <string name="lobby_section_devices">附近与常用设备</string>
+    <string name="lobby_device_id_label">本机设备码</string>
+    <string name="lobby_passcode_label">验证码</string>
+    <string name="lobby_host_on">已开启</string>
+    <string name="lobby_host_off">已关闭</string>
+    <string name="lobby_input_target_hint">输入伙伴设备码或地址</string>
+    <string name="lobby_input_pin_hint">验证码</string>
+    <string name="lobby_action_connect">远程连接</string>
+    <string name="lobby_action_instant_connect">直接连接</string>
+    <string name="lobby_action_connecting">连接中…</string>
+    <string name="lobby_action_loopback">本机画面测试</string>
+    <string name="lobby_action_copy_id">复制设备码</string>
+    <string name="lobby_action_toggle_pin">显示或隐藏验证码</string>
+    <string name="lobby_action_refresh_pin">刷新验证码</string>
+    <string name="lobby_action_edit_pin">修改验证码</string>
+    <string name="lobby_action_files">文件传输</string>
+    <string name="lobby_action_more">更多操作</string>
+    <string name="lobby_menu_trust">设为信任设备</string>
+    <string name="lobby_menu_untrust">取消信任</string>
+    <string name="lobby_menu_remove">移除记录</string>
+    <string name="lobby_badge_online">在线</string>
+    <string name="lobby_badge_offline">离线</string>
+    <string name="lobby_badge_trusted">已信任</string>
+    <string name="devices_filter_all">全部</string>
+    <string name="devices_filter_lan">局域网</string>
+    <string name="devices_filter_trusted">已信任</string>
+    <string name="devices_badge_lan">局域网</string>
+    <string name="devices_badge_ipv6">直连</string>
+    <string name="devices_badge_p2p">点对点</string>
+    <string name="devices_badge_relay">中继</string>
+    <string name="lobby_empty_title">暂未发现附近设备</string>
+    <string name="lobby_empty_subtitle">请在同一局域网的其他设备打开 Velox，或直接输入上方 9 位设备码发起连接。</string>
+    <string name="lobby_dialog_peer_pin_title">连接到 %1$s</string>
+    <string name="lobby_dialog_peer_pin_desc">设备码 %1$s · 请输入被控端显示的 6 位验证码。</string>
+    <string name="lobby_dialog_pin_field_label">6 位验证码</string>
+    <string name="lobby_dialog_custom_pin_title">自定义验证码</string>
+    <string name="lobby_dialog_custom_pin_label">请输入 6 位数字验证码</string>
+    <string name="common_save">保存</string>
+    <string name="common_apply">应用</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_grant">前往授权</string>
+    <string name="common_refresh">刷新</string>
+
+    <!-- Streaming & Floating HUD -->
+    <string name="hud_remote_host_fallback">远程主机</string>
+    <string name="hud_action_pip">画中画</string>
+    <string name="hud_action_pin_telemetry">固定性能浮窗</string>
+    <string name="hud_action_collapse">收起面板</string>
+    <string name="hud_section_display">画面与显示</string>
+    <string name="hud_section_audio_input">音频与操控</string>
+    <string name="hud_section_utilities">工具与快捷键</string>
+    <string name="hud_preset_native">自适应</string>
+    <string name="hud_toggle_444">真彩 4:4:4</string>
+    <string name="hud_toggle_hdr">HDR</string>
+    <string name="hud_toggle_virtual_display">虚拟屏</string>
+    <string name="hud_toggle_privacy_blank">隐私黑屏</string>
+    <string name="hud_monitors_label">显示器</string>
+    <string name="hud_host_audio_on">被控声音开</string>
+    <string name="hud_host_audio_muted">被控已静音</string>
+    <string name="hud_local_sound_on">本机声音开</string>
+    <string name="hud_local_sound_muted">本机已静音</string>
+    <string name="hud_mic_on">麦克风开</string>
+    <string name="hud_mic_off">麦克风关</string>
+    <string name="hud_mode_trackpad">触控板</string>
+    <string name="hud_mode_direct">直触</string>
+    <string name="hud_mode_gamepad">手柄</string>
+    <string name="hud_mode_keyboard">键盘</string>
+    <string name="hud_action_clipboard">同步剪贴板</string>
+    <string name="hud_action_send_file">发送文件</string>
+    <string name="hud_action_keyframe">刷新画面</string>
+    <string name="hud_action_mouse_lock">锁定鼠标</string>
+    <string name="hud_action_mouse_locked">已锁定鼠标</string>
+    <string name="hud_action_disconnect">断开连接</string>
+    <string name="hud_metric_fps">帧率</string>
+    <string name="hud_metric_enc">编码</string>
+    <string name="hud_metric_dec">解码</string>
+    <string name="hud_metric_rtt">延迟</string>
+    <string name="hud_metric_bitrate">码率</string>
+    <string name="hud_metric_loss">丢包</string>
+    <string name="hud_metric_fec">纠错</string>
+
+    <!-- File Transfer -->
+    <string name="files_title">文件传输</string>
+    <string name="files_connected_status">已连接到 %1$s</string>
+    <string name="files_disconnected_status">建立远程连接后即可收发文件。</string>
+    <string name="files_picker_title">选择要发送的文件</string>
+    <string name="files_picker_subtitle">支持大文件断点传输并自动校验完整性。</string>
+    <string name="files_receive_folder_label">接收目录</string>
+    <string name="files_change_folder">更改</string>
+    <string name="files_dialog_folder_title">设置接收目录</string>
+    <string name="files_dialog_folder_label">目录路径</string>
+    <string name="files_queue_title">传输记录</string>
+    <string name="files_empty_title">暂无传输记录</string>
+    <string name="files_empty_subtitle">远程会话中发送或接收的文件将在此显示实时进度。</string>
+    <string name="files_direction_upload">发送</string>
+    <string name="files_direction_download">接收</string>
+    <string name="files_badge_verified">校验通过</string>
+    <string name="files_badge_failed">传输失败</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_identity">设备与安全</string>
+    <string name="settings_device_name_label">设备名称</string>
+    <string name="settings_custom_pin_label">自定义 6 位验证码</string>
+    <string name="settings_auto_hide_pin_title">默认隐藏验证码</string>
+    <string name="settings_auto_hide_pin_desc">在首页隐藏验证码数字，点击图标后查看</string>
+    <string name="settings_trusted_devices_label">已信任设备</string>
+    <string name="settings_revoke_trust">取消信任</string>
+
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_theme_label">外观模式</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_pin_telemetry_title">默认固定性能浮窗</string>
+    <string name="settings_pin_telemetry_desc">远程画面左上角保持显示帧率与延迟</string>
+    <string name="settings_hud_opacity_title">悬浮球静置透明度</string>
+
+    <string name="settings_section_video">画面与解码</string>
+    <string name="settings_codec_label">首选编码格式</string>
+    <string name="settings_codec_auto">自动</string>
+    <string name="settings_default_preset_label">默认分辨率与刷新率</string>
+    <string name="settings_max_bitrate_title">最大码率</string>
+    <string name="settings_default_444_title">默认开启 4:4:4 真彩</string>
+    <string name="settings_default_444_desc">完整保留文字与界面色彩细节</string>
+    <string name="settings_default_hdr_title">默认开启 HDR</string>
+    <string name="settings_default_hdr_desc">在被控端支持时启用 10 位广色域输出</string>
+
+    <string name="settings_section_network">网络与中继</string>
+    <string name="settings_relay_label">中继服务器地址</string>
+    <string name="settings_relay_hint">relay.example.com:47990</string>
+    <string name="settings_port_label">本地监听端口</string>
+    <string name="settings_ipv6_title">优先 IPv6 直连</string>
+    <string name="settings_ipv6_desc">网络支持时优先使用 IPv6 点对点直连</string>
+    <string name="settings_mdns_title">局域网自动发现</string>
+    <string name="settings_mdns_desc">自动发现同一无线网络下的设备</string>
+
+    <string name="settings_section_touch">触控与手势</string>
+    <string name="settings_touch_sensitivity">指针灵敏度</string>
+    <string name="settings_touch_scroll_speed">双指滚动速度</string>
+    <string name="settings_touch_inertia">滚动惯性</string>
+    <string name="settings_touch_natural_title">自然滚动</string>
+    <string name="settings_touch_natural_desc">内容随手指滑动方向移动</string>
+    <string name="settings_touch_tap_title">轻点即点击</string>
+    <string name="settings_touch_tap_desc">单指轻点左键，双指轻点右键</string>
+
+    <string name="settings_section_diagnostics">系统与网络诊断</string>
+    <string name="settings_diag_engine">核心引擎</string>
+    <string name="settings_diag_network">本机网络</string>
+    <string name="settings_diag_decoder">视频解码器 (AMediaCodec)</string>
+    <string name="settings_diag_codecs">硬件解码与帧计数</string>
+    <string name="settings_diag_display">屏幕刷新率</string>
+    <string name="settings_diag_audio">音频通路 (AAudio)</string>
+    <string name="settings_diag_multicast">局域网组播锁</string>
+    <string name="settings_diag_pip">画中画支持</string>
+    <string name="settings_diag_mic">麦克风权限</string>
+    <string name="settings_diag_loaded">已加载</string>
+    <string name="settings_diag_unavailable">未加载</string>
+    <string name="settings_diag_supported">支持</string>
+    <string name="settings_diag_unsupported">不支持</string>
+    <string name="settings_diag_acquired">运行中</string>
+    <string name="settings_diag_released">待机</string>
+    <string name="settings_diag_granted">已授权</string>
+    <string name="settings_diag_not_granted">未授权</string>
+
+    <!-- Snackbar events -->
+    <string name="event_file_received">已接收 %1$s</string>
+    <string name="event_file_received_verified">已接收 %1$s（校验通过）</string>
+    <string name="event_file_sent">已发送 %1$s</string>
+    <string name="event_file_sent_verified">已发送 %1$s（校验通过）</string>
+    <string name="event_clipboard_updated">已同步远端剪贴板</string>
+    <string name="event_clipboard_image_updated">已同步远端图片剪贴板</string>
+    <string name="event_clipboard_files_updated">远端剪贴板文件已就绪</string>
+    <string name="event_device_id_copied">已复制本机设备码</string>
+
+    <!-- §7.4 Extended Phase B: Bidirectional File Manager -->
+    <string name="files_pane_local">本机文件</string>
+    <string name="files_pane_remote">远程文件</string>
+    <string name="files_pane_local_short">本机</string>
+    <string name="files_pane_remote_short">远程</string>
+    <string name="files_action_upload">上传</string>
+    <string name="files_action_download">下载</string>
+    <string name="files_action_parent">上一级</string>
+    <string name="files_action_pick_saf">选择文件</string>
+    <string name="files_queue_pause">暂停</string>
+    <string name="files_queue_resume">继续</string>
+    <string name="files_queue_cancel">取消</string>
+    <string name="files_queue_active_summary">%1$d 项进行中</string>
+    <string name="files_queue_paused">已暂停</string>
+    <string name="files_queue_cancelled">已取消</string>
+    <string name="files_remote_empty_title">未连接远程设备</string>
+    <string name="files_remote_empty_subtitle">连接设备后可浏览并双向传输文件与文件夹</string>
+    <string name="files_local_empty_title">当前目录为空</string>
+    <string name="files_local_empty_subtitle">点击选择文件即可发送本机任意目录中的文档。</string>
+    <string name="files_root_label">根目录</string>
+
+    <!-- §7.4 Extended Phase B: Custom Virtual Keymap Editor -->
+    <string name="keymap_preset_gamepad">手柄</string>
+    <string name="keymap_preset_fps">FPS 键鼠</string>
+    <string name="keymap_preset_moba">MOBA</string>
+    <string name="keymap_preset_office">办公快捷</string>
+    <string name="keymap_preset_new">新建方案</string>
+    <string name="keymap_editor_title">自定义按键编辑</string>
+    <string name="keymap_editor_add">添加按键/宏</string>
+    <string name="keymap_editor_size">大小</string>
+    <string name="keymap_editor_opacity">透明度</string>
+    <string name="keymap_editor_reset">重置</string>
+    <string name="keymap_editor_save">保存</string>
+    <string name="keymap_editor_delete">删除</string>
+    <string name="keymap_editor_label_hint">按键名称</string>
+    <string name="keymap_editor_preset_name_hint">方案名称</string>
+    <string name="keymap_editor_saved">按键方案已保存</string>
+
+    <!-- §7.4 Extended Phase B: Device WOL & Power -->
+    <string name="device_menu_wol">远程开机</string>
+    <string name="device_menu_wol_sent">已发送远程开机指令</string>
+    <string name="device_menu_wol_dialog_title">远程开机 (WOL)</string>
+    <string name="device_menu_wol_mac_hint">网卡 MAC 地址（如 AA:BB:CC:DD:EE:FF）</string>
+    <string name="device_menu_trust">免密信任</string>
+    <string name="device_menu_untrust">取消信任</string>
+    <string name="device_menu_remove">移除设备</string>
+
+    <!-- §7.4 Extended Phase B: Streaming HUD Extended -->
+    <string name="hud_section_input">操控</string>
+    <string name="hud_section_tools">工具</string>
+    <string name="hud_display_all_monitors">多屏同显</string>
+    <string name="hud_display_virtual_extend">虚拟扩展屏</string>
+    <string name="hud_display_privacy_lock">防窥锁屏</string>
+    <string name="hud_input_swap_cmd_ctrl">Cmd↔Ctrl 智能映射</string>
+    <string name="hud_input_soft_keyboard">软键盘输入</string>
+    <string name="hud_input_auto_mouse_lock">自动游戏鼠标锁定</string>
+    <string name="hud_input_gyro_assist">体感辅助</string>
+    <string name="hud_input_keymap_mode">按键方案</string>
+    <string name="hud_tools_screenshot">截图</string>
+    <string name="hud_tools_screenshot_saved">截图已保存到相册</string>
+    <string name="hud_tools_screenshot_failed">截图失败</string>
+    <string name="hud_tools_record_start">录屏</string>
+    <string name="hud_tools_record_stop">停止录屏</string>
+    <string name="hud_tools_record_saved">录屏已保存到相册</string>
+    <string name="hud_tools_record_failed">无法开始录屏</string>
+    <string name="hud_tools_voice_talk">语音对讲</string>
+    <string name="hud_tools_voice_listen">仅收听</string>
+    <string name="hud_tools_voice_mute">静音</string>
+    <string name="hud_power_menu">远程电源</string>
+    <string name="hud_power_lock">锁屏</string>
+    <string name="hud_power_sleep">休眠</string>
+    <string name="hud_power_reboot">重启</string>
+    <string name="hud_power_shutdown">关机</string>
+    <string name="hud_power_confirm_title">确认远程电源操作</string>
+    <string name="hud_power_confirm_reboot">确定立即重启远端主机？</string>
+    <string name="hud_power_confirm_shutdown">确定立即关闭远端主机？</string>
+    <string name="hud_power_sent">已发送电源指令</string>
+    <string name="hud_status_reconnecting">网络波动，正在重新连接…</string>
+    <string name="hud_ime_placeholder">输入文字（支持中文与符号）…</string>
+
+    <!-- Extended Settings -->
+    <string name="settings_swap_cmd_ctrl_title">Cmd↔Ctrl 智能映射</string>
+    <string name="settings_swap_cmd_ctrl_desc">跨 macOS 与 Windows 主机时自动转换常用快捷键</string>
+    <string name="settings_auto_match_res_title">自动匹配屏幕分辨率</string>
+    <string name="settings_auto_match_res_desc">连接时按本机屏幕比例自适应远端画面</string>
+    <string name="settings_auto_reconnect_title">断线自动重连</string>
+    <string name="settings_auto_reconnect_desc">网络短暂波动时自动恢复当前远程会话</string>
+    <string name="settings_auto_pointer_lock_title">自动游戏鼠标锁定</string>
+    <string name="settings_auto_pointer_lock_desc">远端进入游戏视角锁定时自动捕获外接鼠标</string>
+</resources>

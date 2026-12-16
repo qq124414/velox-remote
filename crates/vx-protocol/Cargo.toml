@@ -1,0 +1,18 @@
+[package]
+name = "vx-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes.workspace = true
+blake3.workspace = true
+lz4_flex.workspace = true
+postcard.workspace = true
+reed-solomon-erasure.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+zerocopy.workspace = true
+
+[dev-dependencies]
+rand.workspace = true

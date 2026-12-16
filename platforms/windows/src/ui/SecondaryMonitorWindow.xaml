@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="VeloxRemote.SecondaryMonitorWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Velox Remote">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="SecondaryRootGrid" Background="#FF000000">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Minimal Sand TitleBar showing active remote display -->
+        <Grid x:Name="SecondaryTitleBar"
+              Grid.Row="0"
+              Height="38"
+              Padding="14,0,140,0"
+              Background="{ThemeResource VeloxBgPrimaryBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                    <Canvas Width="1024" Height="1024">
+                        <Path Data="M 568.35 762.34 L 713.65 492.50 A 64.00 64.00 0 0 0 600.95 431.82 L 455.65 701.66 A 64.00 64.00 0 0 0 568.35 762.34 Z"
+                              Fill="{ThemeResource VeloxLogoSecondaryBrush}" />
+                        <Path Data="M 231.65 346.34 L 455.65 762.34 A 64.00 64.00 0 0 0 568.35 701.66 L 344.35 285.66 A 64.00 64.00 0 0 0 231.65 346.34 Z"
+                              Fill="{ThemeResource VeloxTextPrimaryBrush}" />
+                        <Path Data="M 672.00 316.00 A 64.00 64.00 0 1 0 800.00 316.00 A 64.00 64.00 0 1 0 672.00 316.00 Z"
+                              Fill="{ThemeResource VeloxBlueAccentBrush}" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock x:Name="MonitorTitleText"
+                           Text="副屏窗口"
+                           Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                           Foreground="{ThemeResource VeloxTextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Dedicated Secondary Monitor Zero-Copy SwapChainPanel -->
+        <Grid Grid.Row="1"
+              Background="#FF000000"
+              IsTabStop="True"
+              PointerMoved="OnSecondaryPointerMoved"
+              PointerPressed="OnSecondaryPointerPressed"
+              PointerReleased="OnSecondaryPointerReleased"
+              PointerWheelChanged="OnSecondaryPointerWheelChanged"
+              KeyDown="OnSecondaryKeyDown"
+              KeyUp="OnSecondaryKeyUp">
+            <SwapChainPanel x:Name="SecondarySwapChainPanel"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            SizeChanged="OnSecondaryPanelSizeChanged"
+                            CompositionScaleChanged="OnSecondaryScaleChanged" />
+        </Grid>
+    </Grid>
+</Window>

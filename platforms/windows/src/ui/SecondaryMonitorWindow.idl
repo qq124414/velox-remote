@@ -1,0 +1,11 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass SecondaryMonitorWindow : Microsoft.UI.Xaml.Window
+    {
+        SecondaryMonitorWindow(UInt32 monitorIndex, String monitorTitle);
+        UInt32 MonitorIndex { get; };
+        void UpdateMonitorTitle(String monitorTitle);
+        void CloseSafely();
+    }
+}

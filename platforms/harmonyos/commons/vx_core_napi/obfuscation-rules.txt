@@ -1,0 +1,8 @@
+# Velox Core NAPI HAR obfuscation rules
+# Preserve all exported N-API symbols and public ArkTS facade members.
+-enable-property-obfuscation
+-enable-toplevel-obfuscation
+-enable-filename-obfuscation
+-enable-export-obfuscation
+-keep-dts
+./src/main/cpp/types/libvx_ohos_bridge/index.d.ts

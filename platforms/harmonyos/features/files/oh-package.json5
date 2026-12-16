@@ -1,0 +1,12 @@
+{
+  "name": "@velox/feature_files",
+  "version": "1.0.0",
+  "description": "Velox Remote File Transfer HAR (CoreFileKit DocumentViewPicker + BLAKE3 verified QUIC transfer queue).",
+  "main": "Index.ets",
+  "author": "Velox Remote",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@velox/design_system": "file:../../commons/design_system",
+    "@velox/core_napi": "file:../../commons/vx_core_napi"
+  }
+}

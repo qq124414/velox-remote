@@ -1,0 +1,4 @@
+module CVeloxCore {
+    umbrella header "CVeloxCore.h"
+    export *
+}

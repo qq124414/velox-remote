@@ -1,0 +1,10 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass StreamPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        StreamPage();
+        void ActivateStream(String peerDisplayName);
+        void DeactivateStream();
+    }
+}

@@ -1,0 +1,10 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass LobbyPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        LobbyPage();
+        void RefreshIdentityAndDevices();
+        void SetDevicesOnlyMode(Boolean devicesOnly);
+    }
+}

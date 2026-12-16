@@ -1,0 +1,11 @@
+{
+  "name": "@velox/core_napi",
+  "version": "1.0.0",
+  "description": "Velox Remote native C++ NDK zero-copy bridge (XComponent, AVCodec, OHAudio, libvx_ffi.so)",
+  "main": "Index.ets",
+  "author": "Velox Remote",
+  "license": "MIT",
+  "dependencies": {
+    "libvx_ohos_bridge.so": "file:./src/main/cpp/types/libvx_ohos_bridge"
+  }
+}

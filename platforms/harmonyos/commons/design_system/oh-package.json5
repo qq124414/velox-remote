@@ -1,0 +1,9 @@
+{
+  "name": "@velox/design_system",
+  "version": "1.0.0",
+  "description": "Velox Remote UU-aligned native ArkUI design tokens, spring physics, multi-device breakpoints, and glass components.",
+  "main": "Index.ets",
+  "author": "Velox Remote",
+  "license": "Apache-2.0",
+  "dependencies": {}
+}

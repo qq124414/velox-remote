@@ -1,0 +1,21 @@
+[package]
+name = "vx-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blake3.workspace = true
+bytes.workspace = true
+lz4_flex.workspace = true
+parking_lot.workspace = true
+postcard.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+vx-protocol = { path = "../vx-protocol" }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+arboard.workspace = true

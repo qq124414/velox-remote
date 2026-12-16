@@ -1,0 +1,382 @@
+name: Build Installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_rust_tests:
+        description: "Run cargo test --workspace --release before packaging macOS"
+        type: boolean
+        default: true
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "platforms/harmonyos/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-installers-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+env:
+  CARGO_TERM_COLOR: always
+  DEFAULT_VELOX_VERSION: "0.1.0"
+
+jobs:
+  package-macos:
+    name: macOS arm64 (.dmg + .pkg)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VELOX_VERSION=${GITHUB_REF_NAME#v}" >> "${GITHUB_ENV}"
+          else
+            echo "VELOX_VERSION=${DEFAULT_VELOX_VERSION}" >> "${GITHUB_ENV}"
+          fi
+
+      - name: Install Rust toolchain (arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust core workspace release tests
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_rust_tests }}
+        run: cargo test --workspace --release
+
+      - name: Build Rust core workspace (release)
+        run: cargo build --workspace --release
+
+      - name: Package macOS .app, .dmg, and .pkg
+        env:
+          CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY || '-' }}
+        run: bash platforms/macos/Scripts/package_app.sh
+
+      - name: Verify macOS brand icon assets, installers, and checksums
+        run: |
+          set -euo pipefail
+          test -f assets/logo/velox-logo.svg
+          test -f assets/logo/velox-mark.svg
+          test -f assets/logo/velox-menubar.svg
+          test -s dist/VeloxRemote.app/Contents/Resources/AppIcon.icns
+          test -f "dist/VeloxRemote-${VELOX_VERSION}-arm64.dmg"
+          test -f "dist/VeloxRemote-${VELOX_VERSION}-arm64.pkg"
+          test -f dist/SHA256SUMS-macos.txt
+          hdiutil verify "dist/VeloxRemote-${VELOX_VERSION}-arm64.dmg"
+          (cd dist && shasum -a 256 -c SHA256SUMS-macos.txt)
+          ls -lh "dist/VeloxRemote-${VELOX_VERSION}-arm64.dmg" "dist/VeloxRemote-${VELOX_VERSION}-arm64.pkg"
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: velox-installers-macos-arm64
+          if-no-files-found: error
+          path: |
+            dist/VeloxRemote-${{ env.VELOX_VERSION }}-arm64.dmg
+            dist/VeloxRemote-${{ env.VELOX_VERSION }}-arm64.pkg
+            dist/SHA256SUMS-macos.txt
+
+  package-windows:
+    name: Windows x64 (.exe + portable .zip)
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\vcpkg-cache
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $ver = $env:GITHUB_REF_NAME.TrimStart("v")
+          } else {
+            $ver = $env:DEFAULT_VELOX_VERSION
+          }
+          "VELOX_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install Rust toolchain (x64 MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup MSBuild (Visual Studio 2022)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Prepare vcpkg binary cache directory and baseline commit
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          $vcpkgManifest = Get-Content "platforms/windows/vcpkg.json" -Raw | ConvertFrom-Json
+          $baseline = $vcpkgManifest.'builtin-baseline'
+          if ($baseline -and $env:VCPKG_INSTALLATION_ROOT -and (Test-Path "$env:VCPKG_INSTALLATION_ROOT\.git")) {
+            git -C "$env:VCPKG_INSTALLATION_ROOT" cat-file -e $baseline 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "Fetching vcpkg baseline commit $baseline..."
+              git -C "$env:VCPKG_INSTALLATION_ROOT" fetch origin $baseline --depth=1
+            }
+          }
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}\vcpkg-cache
+            platforms/windows/build/x64/vcpkg_installed
+          key: vcpkg-win64-${{ hashFiles('platforms/windows/vcpkg.json') }}
+          restore-keys: |
+            vcpkg-win64-
+
+      - name: Ensure Inno Setup 6 (ISCC.exe) is installed
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+            )
+            $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $found) {
+              choco install innosetup -y --no-progress
+              $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+            }
+            if ($found) {
+              (Split-Path -Parent $found) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              throw "ISCC.exe not found after Inno Setup installation"
+            }
+          }
+
+      - name: Verify Windows brand icon assets
+        run: |
+          foreach ($asset in @(
+            "assets/logo/velox-logo.svg",
+            "assets/logo/velox-mark.svg",
+            "assets/logo/velox-menubar.svg",
+            "platforms/windows/assets/velox.ico"
+          )) {
+            if (-not (Test-Path $asset) -or (Get-Item $asset).Length -eq 0) {
+              throw "Missing or empty brand icon asset: $asset"
+            }
+          }
+
+      - name: Build and package Windows installer (.exe) and portable .zip
+        run: |
+          platforms/windows/scripts/build_windows.ps1 `
+            -Configuration Release `
+            -Arch x64 `
+            -Version "$env:VELOX_VERSION" `
+            -VcpkgRoot "$env:VCPKG_INSTALLATION_ROOT" `
+            -Package `
+            -RequireInstaller
+
+      - name: Verify Windows installer artifacts
+        run: |
+          $exe = "dist/VeloxRemote-Setup-$($env:VELOX_VERSION)-x64.exe"
+          $zip = "dist/VeloxRemote-$($env:VELOX_VERSION)-win64-portable.zip"
+          $sums = "dist/SHA256SUMS-windows.txt"
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+          if (-not (Test-Path $zip)) { throw "Missing $zip" }
+          if (-not (Test-Path $sums)) { throw "Missing $sums" }
+          Get-Item $exe, $zip, $sums | Format-Table Name, Length
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: velox-installers-windows-x64
+          if-no-files-found: error
+          path: |
+            dist/VeloxRemote-Setup-${{ env.VELOX_VERSION }}-x64.exe
+            dist/VeloxRemote-${{ env.VELOX_VERSION }}-win64-portable.zip
+            dist/SHA256SUMS-windows.txt
+
+  package-android:
+    name: Android arm64 (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VELOX_VERSION=${GITHUB_REF_NAME#v}" >> "${GITHUB_ENV}"
+          else
+            echo "VELOX_VERSION=${DEFAULT_VELOX_VERSION}" >> "${GITHUB_ENV}"
+          fi
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 35, NDK 27, and CMake 3.22.1
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Install Rust Android cross-compilation targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Prepare optional release signing keystore
+        env:
+          VELOX_KEYSTORE_BASE64: ${{ secrets.VELOX_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${VELOX_KEYSTORE_BASE64:-}" ]]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/velox-release.jks"
+            printf '%s' "${VELOX_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_FILE}"
+            echo "VELOX_KEYSTORE_PATH=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
+          else
+            echo "No VELOX_KEYSTORE_BASE64 secret set; package_apk.sh will use fallback release signing keystore."
+          fi
+
+      - name: Build Rust Android .so libraries and package signed release APK
+        env:
+          VELOX_KEYSTORE_PASSWORD: ${{ secrets.VELOX_KEYSTORE_PASSWORD }}
+          VELOX_KEY_ALIAS: ${{ secrets.VELOX_KEY_ALIAS }}
+          VELOX_KEY_PASSWORD: ${{ secrets.VELOX_KEY_PASSWORD }}
+        run: bash platforms/android/scripts/package_apk.sh
+
+      - name: Verify Android brand icon assets and APK artifact
+        run: |
+          set -euo pipefail
+          test -f assets/logo/velox-logo.svg
+          test -f platforms/android/app/src/main/res/drawable/ic_launcher_foreground.xml
+          test -f platforms/android/app/src/main/res/drawable/ic_launcher_monochrome.xml
+          test -f "dist/VeloxRemote-${VELOX_VERSION}-arm64.apk"
+          test -f dist/SHA256SUMS-android.txt
+          (cd dist && sha256sum -c SHA256SUMS-android.txt)
+          ls -lh "dist/VeloxRemote-${VELOX_VERSION}-arm64.apk"
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: velox-installers-android-arm64
+          if-no-files-found: error
+          path: |
+            dist/VeloxRemote-${{ env.VELOX_VERSION }}-arm64.apk
+            dist/SHA256SUMS-android.txt
+
+  checksums:
+    name: Generate Unified SHA256SUMS.txt
+    runs-on: ubuntu-latest
+    needs:
+      - package-macos
+      - package-windows
+      - package-android
+    steps:
+      - name: Resolve release version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VELOX_VERSION=${GITHUB_REF_NAME#v}" >> "${GITHUB_ENV}"
+          else
+            echo "VELOX_VERSION=${DEFAULT_VELOX_VERSION}" >> "${GITHUB_ENV}"
+          fi
+
+      - name: Download all platform installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: velox-installers-*
+          path: release-dist
+          merge-multiple: true
+
+      - name: Generate and verify unified SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd release-dist
+          rm -f SHA256SUMS.txt SHA256SUMS-*.txt
+          ARTIFACTS=(
+            "VeloxRemote-${VELOX_VERSION}-arm64.dmg"
+            "VeloxRemote-${VELOX_VERSION}-arm64.pkg"
+            "VeloxRemote-Setup-${VELOX_VERSION}-x64.exe"
+            "VeloxRemote-${VELOX_VERSION}-win64-portable.zip"
+            "VeloxRemote-${VELOX_VERSION}-arm64.apk"
+          )
+          for f in "${ARTIFACTS[@]}"; do
+            if [[ ! -f "${f}" ]]; then
+              echo "ERROR: Expected installer artifact missing: ${f}" >&2
+              exit 1
+            fi
+          done
+          sha256sum "${ARTIFACTS[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          {
+            echo "## Velox Remote ${VELOX_VERSION} Installers (SHA-256)"
+            echo ""
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload unified installers bundle with SHA256SUMS.txt
+        uses: actions/upload-artifact@v4
+        with:
+          name: velox-remote-${{ env.VELOX_VERSION }}-installers
+          if-no-files-found: error
+          path: release-dist/
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - checksums
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Resolve release version
+        run: echo "VELOX_VERSION=${GITHUB_REF_NAME#v}" >> "${GITHUB_ENV}"
+
+      - name: Download unified installers bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: velox-remote-${{ env.VELOX_VERSION }}-installers
+          path: release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/*

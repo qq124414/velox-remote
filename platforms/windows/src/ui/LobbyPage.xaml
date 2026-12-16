@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VeloxRemote.LobbyPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Padding="32,20,32,36" Spacing="22" MaxWidth="1040">
+
+            <!-- Clean Page Header (Zero preachy subtitle) -->
+            <TextBlock x:Name="PageTitleText"
+                       Text="远程控制"
+                       Style="{StaticResource VeloxPageTitleTextStyle}" />
+
+            <!-- =================================================================
+                 Section 1: Allow Remote Access (Clean 2-Column Sand Card)
+                 ================================================================= -->
+            <Border x:Name="HostAccessCard" Style="{StaticResource VeloxSandCardStyle}">
+                <StackPanel Spacing="18">
+                    <!-- Card Header: Section Title + Local Machine + Host Switch -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock x:Name="HostSectionTitleText"
+                                       Text="允许控制本机"
+                                       Style="{StaticResource VeloxSectionTitleTextStyle}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="LocalDeviceNameText"
+                                       Text="Windows"
+                                       Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <ToggleSwitch x:Name="HostReadyToggle"
+                                      Grid.Column="1"
+                                      IsOn="True"
+                                      MinWidth="0"
+                                      OnContent=""
+                                      OffContent=""
+                                      VerticalAlignment="Center"
+                                      Toggled="OnHostReadyToggled" />
+                    </Grid>
+
+                    <!-- Two-Column Tabular Identity & Access Code -->
+                    <Grid ColumnSpacing="28">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Column 1: 9-Digit Device ID + Tactile Circle Copy Button -->
+                        <StackPanel Grid.Column="0" Spacing="6">
+                            <TextBlock x:Name="DeviceIdLabelText"
+                                       Text="本机设备码"
+                                       Style="{StaticResource VeloxBodySecondaryTextStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <TextBlock x:Name="LocalDeviceIdText"
+                                           Text="--- --- ---"
+                                           Style="{StaticResource VeloxDeviceIdTextStyle}"
+                                           IsTextSelectionEnabled="True"
+                                           VerticalAlignment="Center" />
+                                <Button x:Name="CopyIdButton"
+                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                        Click="OnCopyDeviceIdClicked">
+                                    <FontIcon x:Name="CopyIdIcon" Glyph="&#xE8C8;" FontSize="14" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Crisp 1px Vertical Hairline -->
+                        <Border Grid.Column="1"
+                                Background="{ThemeResource VeloxDividerBrush}"
+                                Margin="0,4,0,4" />
+
+                        <!-- Column 2: 6-Digit PIN + Tactile Circle Icon Buttons -->
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock x:Name="PinLabelText"
+                                       Text="验证码"
+                                       Style="{StaticResource VeloxBodySecondaryTextStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock x:Name="LocalPinText"
+                                           Text="--- ---"
+                                           Style="{StaticResource VeloxPinTextStyle}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,4,0" />
+
+                                <Button x:Name="TogglePinMaskButton"
+                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                        Click="OnTogglePinMaskClicked">
+                                    <FontIcon x:Name="PinMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
+                                </Button>
+
+                                <Button x:Name="RefreshPinButton"
+                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                        Click="OnRefreshPinClicked">
+                                    <FontIcon x:Name="RefreshPinIcon" Glyph="&#xE72C;" FontSize="14" />
+                                </Button>
+
+                                <Button x:Name="EditPinButton"
+                                        Style="{StaticResource VeloxCircleIconButtonStyle}">
+                                    <FontIcon Glyph="&#xE70F;" FontSize="14" />
+                                    <Button.Flyout>
+                                        <Flyout x:Name="CustomPinFlyout">
+                                            <StackPanel Spacing="12" Width="230">
+                                                <TextBlock x:Name="CustomPinTitleText"
+                                                           Text="自定义 6 位验证码"
+                                                           Style="{StaticResource VeloxSectionTitleTextStyle}" />
+                                                <TextBox x:Name="CustomPinInput"
+                                                         Style="{StaticResource VeloxSandInputStyle}"
+                                                         MaxLength="6"
+                                                         PlaceholderText="6 位数字" />
+                                                <Button x:Name="SaveCustomPinButton"
+                                                        Content="保存"
+                                                        Style="{StaticResource VeloxPrimaryCapsuleButtonStyle}"
+                                                        MinHeight="36"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="OnApplyCustomPinClicked" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Understated Single-Line Notice (Shown ONLY when optional host components need setup) -->
+                    <Border x:Name="DriverNoticeBanner"
+                            Padding="12,9,12,9"
+                            CornerRadius="{StaticResource VeloxRadiusMd}"
+                            Background="{ThemeResource VeloxNoticeBgBrush}"
+                            BorderBrush="{ThemeResource VeloxCardBorderBrush}"
+                            BorderThickness="1"
+                            Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="DriverNoticeText"
+                                       Grid.Column="0"
+                                       Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                                       Foreground="{ThemeResource VeloxTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="DriverNoticeActionButton"
+                                    Grid.Column="1"
+                                    Content="前往查看"
+                                    Style="{StaticResource VeloxSecondaryCapsuleButtonStyle}"
+                                    MinHeight="28"
+                                    Padding="12,0,12,0"
+                                    FontSize="12"
+                                    Click="OnDriverWarningClicked" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- =================================================================
+                 Section 2: Connect to Remote Device (Borderless Inputs + Monochrome Capsule CTA)
+                 ================================================================= -->
+            <Border x:Name="ConnectDeviceCard" Style="{StaticResource VeloxSandCardStyle}">
+                <StackPanel Spacing="14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ConnectSectionTitleText"
+                                   Grid.Column="0"
+                                   Text="远程控制设备"
+                                   Style="{StaticResource VeloxSectionTitleTextStyle}"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="LoopbackButton"
+                                Grid.Column="1"
+                                Content="本机画面测试"
+                                Style="{StaticResource VeloxSecondaryCapsuleButtonStyle}"
+                                MinHeight="32"
+                                FontSize="12"
+                                Click="OnLoopbackClicked" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" MaxWidth="190" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox x:Name="TargetIdInput"
+                                 Grid.Column="0"
+                                 Style="{StaticResource VeloxSandInputStyle}"
+                                 PlaceholderText="输入伙伴设备码"
+                                 TextChanging="OnTargetIdTextChanging"
+                                 KeyDown="OnQuickConnectKeyDown" />
+
+                        <TextBox x:Name="TargetPinInput"
+                                 Grid.Column="1"
+                                 Style="{StaticResource VeloxSandInputStyle}"
+                                 MaxLength="7"
+                                 PlaceholderText="输入验证码"
+                                 TextChanging="OnTargetPinTextChanging"
+                                 KeyDown="OnQuickConnectKeyDown" />
+
+                        <Button x:Name="QuickConnectButton"
+                                Grid.Column="2"
+                                Style="{StaticResource VeloxPrimaryCapsuleButtonStyle}"
+                                MinWidth="136"
+                                Click="OnQuickConnectClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <ProgressRing x:Name="ConnectingRing"
+                                              Width="15"
+                                              Height="15"
+                                              IsActive="False"
+                                              Visibility="Collapsed"
+                                              Foreground="{ThemeResource VeloxAccentTextBrush}" />
+                                <TextBlock x:Name="ConnectButtonText"
+                                           Text="远程连接"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- =================================================================
+                 Section 3: Nearby & Saved Devices (Clean Hairline Sand Cards)
+                 ================================================================= -->
+            <StackPanel Spacing="14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock x:Name="DevicesSectionTitleText"
+                                   Text="附近与常用设备"
+                                   Style="{StaticResource VeloxSectionTitleTextStyle}"
+                                   VerticalAlignment="Center" />
+                        <Border x:Name="DeviceFilterSegmentTrack" Style="{StaticResource VeloxSegmentTrackStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                <Button x:Name="FilterAllButton" Content="全部" Tag="all" Style="{StaticResource VeloxSegmentButtonStyle}" MinHeight="28" Click="OnDeviceCategoryFilterClicked" />
+                                <Button x:Name="FilterLanButton" Content="局域网" Tag="lan" Style="{StaticResource VeloxSegmentButtonStyle}" MinHeight="28" Click="OnDeviceCategoryFilterClicked" />
+                                <Button x:Name="FilterTrustedButton" Content="已信任" Tag="trusted" Style="{StaticResource VeloxSegmentButtonStyle}" MinHeight="28" Click="OnDeviceCategoryFilterClicked" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="DeviceCountText"
+                                   Text=""
+                                   Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="DeviceSearchInput"
+                                 Width="200"
+                                 MinHeight="36"
+                                 Padding="12,7,12,7"
+                                 CornerRadius="{StaticResource VeloxRadiusPill}"
+                                 Background="{ThemeResource VeloxInputBgBrush}"
+                                 BorderThickness="0"
+                                 PlaceholderText="搜索设备"
+                                 TextChanged="OnDeviceFilterChanged" />
+                        <Button x:Name="RefreshDevicesButton"
+                                Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                Click="OnRefreshDevicesClicked">
+                            <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <GridView x:Name="DevicesGridView"
+                          SelectionMode="None"
+                          IsItemClickEnabled="False">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal"
+                                           MaximumRowsOrColumns="3"
+                                           ItemWidth="320" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                </GridView>
+
+                <!-- Calm Empty State Card (Zero protocol jargon) -->
+                <Border x:Name="EmptyDevicesPanel"
+                        Style="{StaticResource VeloxSandCardStyle}"
+                        Padding="28"
+                        Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center" Spacing="10">
+                        <Border Width="44"
+                                Height="44"
+                                CornerRadius="22"
+                                Background="{ThemeResource VeloxInputBgBrush}"
+                                HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE7F4;"
+                                      FontSize="20"
+                                      Foreground="{ThemeResource VeloxTextSecondaryBrush}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="EmptyDevicesTitleText"
+                                   Text="暂未发现可用设备"
+                                   Style="{StaticResource VeloxSectionTitleTextStyle}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock x:Name="EmptyDevicesSubtitleText"
+                                   Text="确保目标设备已开启远控并处于同一网络"
+                                   Style="{StaticResource VeloxBodySecondaryTextStyle}"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <InfoBar x:Name="LobbyErrorBar"
+                     IsOpen="False"
+                     Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

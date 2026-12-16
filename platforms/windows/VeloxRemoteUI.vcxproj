@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{A7F4C2E1-6B9D-4F3A-9C1E-8D2B5A7E4C10}</ProjectGuid>
+    <ProjectName>VeloxRemoteUI</ProjectName>
+    <RootNamespace>VeloxRemote</RootNamespace>
+    <TargetName>VeloxRemoteUI</TargetName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.19041.0</WindowsTargetPlatformMinVersion>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling Condition="'$(VeloxPackaged)'=='true'">true</EnableMsixTooling>
+    <!-- Primary deployment profile: Unpackaged WinUI 3 with explicit MddBootstrapInitialize2 in wWinMain -->
+    <WindowsPackageType Condition="'$(VeloxPackaged)'!='true'">None</WindowsPackageType>
+    <WindowsPackageType Condition="'$(VeloxPackaged)'=='true'">MSIX</WindowsPackageType>
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSDKSelfContained Condition="'$(VeloxSelfContained)'=='true'">true</WindowsAppSDKSelfContained>
+    <!-- External CMake (VeloxMediaCore) & Rust (vx_ffi) artifact directories -->
+    <VeloxRootDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</VeloxRootDir>
+    <VeloxMediaBuildDir Condition="'$(VeloxMediaBuildDir)'==''">$(MSBuildProjectDirectory)\build\$(Platform)</VeloxMediaBuildDir>
+    <VeloxMediaCoreLibDir Condition="'$(VeloxMediaCoreLibDir)'==''">$(VeloxMediaBuildDir)\$(Configuration)</VeloxMediaCoreLibDir>
+    <VeloxRustLibDir Condition="'$(VeloxRustLibDir)'==''">$(VeloxRootDir)\target\release</VeloxRustLibDir>
+  </PropertyGroup>
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <LinkIncremental>true</LinkIncremental>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup>
+    <OutDir>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\</IntDir>
+    <VcpkgTriplet Condition="'$(Platform)'=='x64'">x64-windows</VcpkgTriplet>
+    <VcpkgTriplet Condition="'$(Platform)'=='ARM64'">arm64-windows</VcpkgTriplet>
+    <VcpkgIncludeDir Condition="Exists('$(VeloxMediaBuildDir)\vcpkg_installed\$(VcpkgTriplet)\include')">$(VeloxMediaBuildDir)\vcpkg_installed\$(VcpkgTriplet)\include</VcpkgIncludeDir>
+    <VcpkgIncludeDir Condition="'$(VcpkgIncludeDir)'=='' and Exists('$(MSBuildProjectDirectory)\build\vcpkg_installed\$(VcpkgTriplet)\include')">$(MSBuildProjectDirectory)\build\vcpkg_installed\$(VcpkgTriplet)\include</VcpkgIncludeDir>
+    <VcpkgLibDir Condition="Exists('$(VeloxMediaBuildDir)\vcpkg_installed\$(VcpkgTriplet)\lib')">$(VeloxMediaBuildDir)\vcpkg_installed\$(VcpkgTriplet)\lib</VcpkgLibDir>
+    <VcpkgLibDir Condition="'$(VcpkgLibDir)'=='' and Exists('$(MSBuildProjectDirectory)\build\vcpkg_installed\$(VcpkgTriplet)\lib')">$(MSBuildProjectDirectory)\build\vcpkg_installed\$(VcpkgTriplet)\lib</VcpkgLibDir>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalOptions>/bigobj /permissive- /Zc:__cplusplus /utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;DISABLE_XAML_GENERATED_MAIN;VELOX_WINUI3=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>
+        $(MSBuildProjectDirectory)\src;
+        $(MSBuildProjectDirectory)\src\ui;
+        $(VeloxRootDir)\include;
+        $(VcpkgIncludeDir);
+        %(AdditionalIncludeDirectories)
+      </AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>
+        $(VeloxMediaCoreLibDir);
+        $(VeloxMediaBuildDir)\$(Configuration);
+        $(VeloxMediaBuildDir);
+        $(VeloxRustLibDir);
+        $(VeloxRootDir)\target\x86_64-pc-windows-msvc\release;
+        $(VeloxRootDir)\target\aarch64-pc-windows-msvc\release;
+        $(VcpkgLibDir);
+        %(AdditionalLibraryDirectories)
+      </AdditionalLibraryDirectories>
+      <AdditionalDependencies>
+        VeloxMediaCore.lib;
+        vx_ffi.dll.lib;
+        d3d11.lib;
+        d3dcompiler.lib;
+        dxgi.lib;
+        dxguid.lib;
+        mfplat.lib;
+        mfuuid.lib;
+        mf.lib;
+        mfreadwrite.lib;
+        strmiids.lib;
+        uuid.lib;
+        avrt.lib;
+        mmdevapi.lib;
+        ole32.lib;
+        oleaut32.lib;
+        setupapi.lib;
+        wtsapi32.lib;
+        advapi32.lib;
+        userenv.lib;
+        user32.lib;
+        gdi32.lib;
+        dwmapi.lib;
+        shell32.lib;
+        comctl32.lib;
+        xinput.lib;
+        ws2_32.lib;
+        bcrypt.lib;
+        ntdll.lib;
+        %(AdditionalDependencies)
+      </AdditionalDependencies>
+    </Link>
+    <Manifest>
+      <AdditionalManifestFiles>$(MSBuildProjectDirectory)\app.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- NuGet PackageReference for Windows App SDK 1.6+, C++/WinRT, and WIL -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.241114003" />
+    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="2.0.240405.15" />
+    <PackageReference Include="Microsoft.Windows.ImplementationLibrary" Version="1.0.240803.1" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.22621.3233" />
+  </ItemGroup>
+
+  <!-- Application XAML & Theme Resource Dictionary -->
+  <ItemGroup>
+    <ApplicationDefinition Include="src\ui\App.xaml">
+      <SubType>Designer</SubType>
+    </ApplicationDefinition>
+    <Page Include="src\ui\VeloxTheme.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\MainWindow.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\SecondaryMonitorWindow.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\LobbyPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\StreamPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\FloatingHudControl.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\FilesPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="src\ui\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+  </ItemGroup>
+
+  <!-- WinRT MIDL Definitions for XAML Runtime Classes -->
+  <ItemGroup>
+    <Midl Include="src\ui\MainWindow.idl" />
+    <Midl Include="src\ui\SecondaryMonitorWindow.idl" />
+    <Midl Include="src\ui\LobbyPage.idl" />
+    <Midl Include="src\ui\StreamPage.idl" />
+    <Midl Include="src\ui\FloatingHudControl.idl" />
+    <Midl Include="src\ui\FilesPage.idl" />
+    <Midl Include="src\ui\SettingsPage.idl" />
+  </ItemGroup>
+
+  <!-- C++/WinRT Headers -->
+  <ItemGroup>
+    <ClInclude Include="src\ui\pch.h" />
+    <ClInclude Include="src\ui\resource.h" />
+    <ClInclude Include="src\ui\MotionHelpers.h" />
+    <ClInclude Include="src\ui\VeloxLocalize.h" />
+    <ClInclude Include="src\ui\VeloxSurfaceKit.h" />
+    <ClInclude Include="src\ui\VeloxAppState.h" />
+    <ClInclude Include="src\ui\App.xaml.h">
+      <DependentUpon>src\ui\App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\MainWindow.xaml.h">
+      <DependentUpon>src\ui\MainWindow.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\SecondaryMonitorWindow.xaml.h">
+      <DependentUpon>src\ui\SecondaryMonitorWindow.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\LobbyPage.xaml.h">
+      <DependentUpon>src\ui\LobbyPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\StreamPage.xaml.h">
+      <DependentUpon>src\ui\StreamPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\FloatingHudControl.xaml.h">
+      <DependentUpon>src\ui\FloatingHudControl.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\FilesPage.xaml.h">
+      <DependentUpon>src\ui\FilesPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="src\ui\SettingsPage.xaml.h">
+      <DependentUpon>src\ui\SettingsPage.xaml</DependentUpon>
+    </ClInclude>
+  </ItemGroup>
+
+  <!-- C++/WinRT Translation Units -->
+  <ItemGroup>
+    <ClCompile Include="src\ui\pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="src\ui\VeloxAppState.cpp" />
+    <ClCompile Include="src\ui\App.xaml.cpp">
+      <DependentUpon>src\ui\App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\MainWindow.xaml.cpp">
+      <DependentUpon>src\ui\MainWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\SecondaryMonitorWindow.xaml.cpp">
+      <DependentUpon>src\ui\SecondaryMonitorWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\LobbyPage.xaml.cpp">
+      <DependentUpon>src\ui\LobbyPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\StreamPage.xaml.cpp">
+      <DependentUpon>src\ui\StreamPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\FloatingHudControl.xaml.cpp">
+      <DependentUpon>src\ui\FloatingHudControl.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\FilesPage.xaml.cpp">
+      <DependentUpon>src\ui\FilesPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="src\ui\SettingsPage.xaml.cpp">
+      <DependentUpon>src\ui\SettingsPage.xaml</DependentUpon>
+    </ClCompile>
+  </ItemGroup>
+
+  <!-- Win32 Embedded Icon Resource & Brand Assets -->
+  <ItemGroup>
+    <ResourceCompile Include="src\ui\VeloxRemote.rc" />
+    <Image Include="assets\velox.ico" />
+    <None Include="assets\velox-logo.svg" />
+  </ItemGroup>
+
+  <!-- Manifest & Optional MSIX Packaging Template -->
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+    <AppxManifest Include="Package.appxmanifest" Condition="'$(VeloxPackaged)'=='true'">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+    <None Include="Package.appxmanifest" Condition="'$(VeloxPackaged)'!='true'" />
+  </ItemGroup>
+
+  <!-- Post-build: Stage vx_ffi.dll next to VeloxRemote.exe for zero-friction unpackaged launch -->
+  <Target Name="StageVxFfiDll" AfterTargets="Build" Condition="Exists('$(VeloxRustLibDir)\vx_ffi.dll')">
+    <Copy SourceFiles="$(VeloxRustLibDir)\vx_ffi.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

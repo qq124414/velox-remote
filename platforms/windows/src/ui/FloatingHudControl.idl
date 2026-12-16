@@ -1,0 +1,11 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass FloatingHudControl : Microsoft.UI.Xaml.Controls.UserControl
+    {
+        FloatingHudControl();
+        void SetPeerInfo(String peerName, UInt32 connectionState);
+        void SetExpanded(Boolean expanded);
+        Boolean IsExpanded { get; };
+    }
+}

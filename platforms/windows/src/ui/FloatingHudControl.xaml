@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="VeloxRemote.FloatingHudControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="HudOverlayRoot"
+          Background="Transparent"
+          SizeChanged="OnHudOverlaySizeChanged">
+
+        <!-- Click-Outside Scrim to Collapse Drawer -->
+        <Border x:Name="DrawerDismissScrim"
+                Background="{ThemeResource VeloxOverlayScrimBrush}"
+                Visibility="Collapsed"
+                PointerPressed="OnDismissScrimPressed" />
+
+        <!-- =====================================================================
+             COLLAPSED LIQUID-GLASS MAGNETIC PILL
+             ===================================================================== -->
+        <Border x:Name="CollapsedPill"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Height="36"
+                MinWidth="112"
+                Padding="13,0,13,0"
+                CornerRadius="{StaticResource VeloxRadiusPill}"
+                Background="{ThemeResource VeloxHudAcrylicBrush}"
+                BorderBrush="{ThemeResource VeloxGlassBorderBrush}"
+                BorderThickness="1"
+                PointerEntered="OnPillPointerEntered"
+                PointerExited="OnPillPointerExited"
+                PointerPressed="OnPillPointerPressed"
+                PointerMoved="OnPillPointerMoved"
+                PointerReleased="OnPillPointerReleased"
+                PointerCaptureLost="OnPillPointerCaptureLost">
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                <Ellipse x:Name="PillStatusDot"
+                         Width="7"
+                         Height="7"
+                         Fill="{ThemeResource VeloxSuccessBrush}"
+                         VerticalAlignment="Center" />
+                <Ellipse x:Name="PillRecordDot"
+                         Width="7"
+                         Height="7"
+                         Fill="{ThemeResource VeloxDangerBrush}"
+                         Visibility="Collapsed"
+                         VerticalAlignment="Center" />
+                <FontIcon x:Name="PillPrivacyShield"
+                          Glyph="&#xEA18;"
+                          FontSize="12"
+                          Foreground="{ThemeResource VeloxDangerBrush}"
+                          Visibility="Collapsed"
+                          VerticalAlignment="Center" />
+                <TextBlock x:Name="PillFpsText"
+                           Text="0"
+                           Style="{StaticResource VeloxTelemetryTextStyle}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="FPS"
+                           Style="{StaticResource VeloxCaptionTextStyle}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="·"
+                           Style="{StaticResource VeloxTelemetryTextStyle}"
+                           Foreground="{ThemeResource VeloxTextTertiaryBrush}"
+                           VerticalAlignment="Center" />
+                <TextBlock x:Name="PillRttText"
+                           Text="0ms"
+                           Style="{StaticResource VeloxTelemetryTextStyle}"
+                           Foreground="{ThemeResource VeloxSuccessBrush}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <!-- =====================================================================
+             EXPANDED LIQUID-GLASS FLAT 1ST-LEVEL DRAWER (§7.3: 画面 / 操控 / 工具)
+             ===================================================================== -->
+        <Border x:Name="ExpandedDrawer"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,18,18,0"
+                Width="376"
+                MaxHeight="740"
+                Padding="18"
+                CornerRadius="{StaticResource VeloxRadiusSheet}"
+                Background="{ThemeResource VeloxHudAcrylicBrush}"
+                BorderBrush="{ThemeResource VeloxGlassBorderBrush}"
+                BorderThickness="1"
+                Visibility="Collapsed">
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="13">
+                    <!-- 1. Header Row -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Ellipse x:Name="DrawerConnDot"
+                                     Width="7"
+                                     Height="7"
+                                     Fill="{ThemeResource VeloxSuccessBrush}"
+                                     VerticalAlignment="Center" />
+                            <TextBlock x:Name="DrawerPeerNameText"
+                                       Text="远程设备"
+                                       Style="{StaticResource VeloxSectionTitleTextStyle}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="124"
+                                       VerticalAlignment="Center" />
+                            <Border x:Name="DrawerRouteBadge"
+                                    Padding="7,2,7,2"
+                                    CornerRadius="{StaticResource VeloxRadiusPill}"
+                                    Background="{ThemeResource VeloxSuccessSoftBrush}"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="DrawerRouteText"
+                                           Text="局域网"
+                                           Style="{StaticResource VeloxCaptionTextStyle}"
+                                           Foreground="{ThemeResource VeloxSuccessBrush}" />
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <ToggleButton x:Name="PinMiniHudToggle"
+                                          Width="32"
+                                          Height="32"
+                                          Padding="0"
+                                          CornerRadius="16"
+                                          Background="{ThemeResource VeloxGlassChipBrush}"
+                                          BorderBrush="{ThemeResource VeloxGlassBorderBrush}"
+                                          BorderThickness="1"
+                                          Click="OnPinMiniHudClicked">
+                                <FontIcon Glyph="&#xE718;" FontSize="12" />
+                            </ToggleButton>
+                            <Button x:Name="PipButton"
+                                    Style="{StaticResource VeloxGlassCircleIconButtonStyle}"
+                                    Width="32" Height="32" CornerRadius="16"
+                                    Click="OnPipClicked">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                            </Button>
+                            <Button x:Name="FullscreenButton"
+                                    Style="{StaticResource VeloxGlassCircleIconButtonStyle}"
+                                    Width="32" Height="32" CornerRadius="16"
+                                    Click="OnFullscreenClicked">
+                                <FontIcon x:Name="FullscreenIcon" Glyph="&#xE740;" FontSize="12" />
+                            </Button>
+                            <Button x:Name="CollapseDrawerButton"
+                                    Style="{StaticResource VeloxGlassCircleIconButtonStyle}"
+                                    Width="32" Height="32" CornerRadius="16"
+                                    Click="OnCollapseDrawerClicked">
+                                <FontIcon Glyph="&#xE711;" FontSize="11" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Calm Inline Reconnecting Banner (shown ONLY during auto-reconnect) -->
+                    <Border x:Name="ReconnectingBanner"
+                            Padding="10,6,10,6"
+                            CornerRadius="{StaticResource VeloxRadiusSm}"
+                            Background="{ThemeResource VeloxWarningSoftBrush}"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ProgressRing Width="13" Height="13" IsActive="True" Foreground="{ThemeResource VeloxWarningBrush}" />
+                            <TextBlock x:Name="ReconnectingBannerText"
+                                       Text="网络波动，正在重新连接…"
+                                       Style="{StaticResource VeloxCaptionTextStyle}"
+                                       Foreground="{ThemeResource VeloxWarningBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live 4 Hz Telemetry Strip -->
+                    <Border Padding="11,9,11,9"
+                            CornerRadius="{StaticResource VeloxRadiusMd}"
+                            Background="{ThemeResource VeloxInputBgBrush}"
+                            BorderBrush="{ThemeResource VeloxGlassBorderBrush}"
+                            BorderThickness="1">
+                        <Grid RowSpacing="5" ColumnSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Text="FPS" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleFpsText" Text="0" Style="{StaticResource VeloxTelemetryTextStyle}" Foreground="{ThemeResource VeloxSuccessBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="1">
+                                <TextBlock x:Name="TeleEncLabel" Text="编码" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleEncText" Text="0.0ms" Style="{StaticResource VeloxTelemetryTextStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2">
+                                <TextBlock x:Name="TeleDecLabel" Text="解码" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleDecText" Text="0.0ms" Style="{StaticResource VeloxTelemetryTextStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="3">
+                                <TextBlock x:Name="TeleRttLabel" Text="延迟" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleRttText" Text="0.0ms" Style="{StaticResource VeloxTelemetryTextStyle}" Foreground="{ThemeResource VeloxSuccessBrush}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2">
+                                <TextBlock x:Name="TeleMbpsLabel" Text="码率" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleMbpsText" Text="0.0 Mbps" Style="{StaticResource VeloxTelemetryTextStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="2">
+                                <TextBlock x:Name="TeleLossLabel" Text="丢包" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleLossText" Text="0.0%" Style="{StaticResource VeloxTelemetryTextStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="3">
+                                <TextBlock Text="FEC" Style="{StaticResource VeloxCaptionTextStyle}" />
+                                <TextBlock x:Name="TeleFecText" Text="0" Style="{StaticResource VeloxTelemetryTextStyle}" Foreground="{ThemeResource VeloxBlueAccentBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 2. SECTION: 画面 (Display) -->
+                    <StackPanel Spacing="9">
+                        <TextBlock x:Name="DisplaySectionLabel"
+                                   Text="画面"
+                                   Style="{StaticResource VeloxCaptionTextStyle}" />
+
+                        <!-- SegmentControl Presets -->
+                        <Border Style="{StaticResource VeloxSegmentTrackStyle}">
+                            <Grid ColumnSpacing="3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="PresetNativeButton" Grid.Column="0" Content="自适应" Style="{StaticResource VeloxSegmentButtonStyle}" HorizontalAlignment="Stretch" Click="OnPresetNativeClicked" />
+                                <Button x:Name="Preset4k120Button" Grid.Column="1" Content="4K 120" Style="{StaticResource VeloxSegmentButtonStyle}" HorizontalAlignment="Stretch" Click="OnPreset4k120Clicked" />
+                                <Button x:Name="Preset2k170Button" Grid.Column="2" Content="2K 170" Style="{StaticResource VeloxSegmentButtonStyle}" HorizontalAlignment="Stretch" Click="OnPreset2k170Clicked" />
+                                <Button x:Name="Preset1080p60Button" Grid.Column="3" Content="1080P" Style="{StaticResource VeloxSegmentButtonStyle}" HorizontalAlignment="Stretch" Click="OnPreset1080p60Clicked" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Multi-Monitor Bar: Real Monitor Names + 多屏同显 + 副屏窗口 -->
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ScrollViewer Grid.Column="0"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="MonitorSwitcherPanel"
+                                            Orientation="Horizontal"
+                                            Spacing="6" />
+                            </ScrollViewer>
+                            <Button x:Name="PopOutMonitorButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource VeloxGlassCircleIconButtonStyle}"
+                                    Width="32" Height="32" CornerRadius="16"
+                                    Click="OnPopOutMonitorClicked">
+                                <FontIcon Glyph="&#xE7F4;" FontSize="12" />
+                            </Button>
+                        </Grid>
+
+                        <!-- 2x2 Display Feature Toggles -->
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="Yuv444Toggle" Grid.Column="0" Content="真彩 4:4:4" Style="{StaticResource VeloxHudToggleStyle}" HorizontalAlignment="Stretch" Click="OnDisplayFeatureToggled" />
+                            <ToggleButton x:Name="HdrToggle" Grid.Column="1" Content="HDR" Style="{StaticResource VeloxHudToggleStyle}" HorizontalAlignment="Stretch" Click="OnDisplayFeatureToggled" />
+                        </Grid>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="VirtualDisplayToggle" Grid.Column="0" Content="虚拟扩展屏" Style="{StaticResource VeloxHudToggleStyle}" HorizontalAlignment="Stretch" Click="OnDisplayFeatureToggled" />
+                            <ToggleButton x:Name="PrivacyBlankToggle" Grid.Column="1" Content="防窥锁屏" Style="{StaticResource VeloxHudToggleStyle}" HorizontalAlignment="Stretch" Click="OnDisplayFeatureToggled" />
+                        </Grid>
+                    </StackPanel>
+
+                    <Border Height="1" Background="{ThemeResource VeloxGlassBorderBrush}" />
+
+                    <!-- 3. SECTION: 操控 (Input) -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="InputSectionLabel"
+                                   Text="操控"
+                                   Style="{StaticResource VeloxCaptionTextStyle}" />
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="SwapCmdCtrlToggle"
+                                          Grid.Column="0"
+                                          IsChecked="True"
+                                          Content="Cmd↔Ctrl 智能映射"
+                                          Style="{StaticResource VeloxHudToggleStyle}"
+                                          HorizontalAlignment="Stretch"
+                                          Click="OnSwapCmdCtrlToggled" />
+                            <ToggleButton x:Name="AutoMouseLockToggle"
+                                          Grid.Column="1"
+                                          IsChecked="True"
+                                          Content="自动游戏鼠标锁定"
+                                          Style="{StaticResource VeloxHudToggleStyle}"
+                                          HorizontalAlignment="Stretch"
+                                          Click="OnAutoMouseLockToggled" />
+                        </Grid>
+
+                        <ToggleButton x:Name="RelativeMouseToggle"
+                                      IsChecked="False"
+                                      Content="手动锁定游戏鼠标"
+                                      Style="{StaticResource VeloxHudToggleStyle}"
+                                      HorizontalAlignment="Stretch"
+                                      Click="OnRelativeMouseToggled" />
+                    </StackPanel>
+
+                    <Border Height="1" Background="{ThemeResource VeloxGlassBorderBrush}" />
+
+                    <!-- 4. SECTION: 工具 (Tools: 截图 / 录屏 / 语音对讲 / 远程电源 + Utilities & Hotkeys) -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="ToolsSectionLabel"
+                                   Text="工具"
+                                   Style="{StaticResource VeloxCaptionTextStyle}" />
+
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button x:Name="ScreenshotButton"
+                                    Grid.Column="0"
+                                    Content="截图"
+                                    Style="{StaticResource VeloxHudKeyChipStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnScreenshotClicked" />
+
+                            <ToggleButton x:Name="RecordToggleButton"
+                                          Grid.Column="1"
+                                          Style="{StaticResource VeloxHudToggleStyle}"
+                                          Padding="6,6,6,6"
+                                          HorizontalAlignment="Stretch"
+                                          Click="OnRecordToggled">
+                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                    <Ellipse x:Name="RecordButtonDot"
+                                             Width="6" Height="6"
+                                             Fill="{ThemeResource VeloxDangerBrush}"
+                                             Visibility="Collapsed"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock x:Name="RecordButtonLabel" Text="录屏" FontSize="11.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+
+                            <Button x:Name="VoiceModeButton"
+                                    Grid.Column="2"
+                                    Content="仅收听"
+                                    Style="{StaticResource VeloxHudKeyChipStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnVoiceModeCycled" />
+
+                            <Button x:Name="PowerMenuButton"
+                                    Grid.Column="3"
+                                    Content="远程电源"
+                                    Style="{StaticResource VeloxHudKeyChipStyle}"
+                                    HorizontalAlignment="Stretch">
+                                <Button.Flyout>
+                                    <MenuFlyout x:Name="PowerMenuFlyout">
+                                        <MenuFlyoutItem x:Name="PowerLockItem" Text="锁屏" Click="OnPowerLockClicked" />
+                                        <MenuFlyoutItem x:Name="PowerSleepItem" Text="休眠" Click="OnPowerSleepClicked" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem x:Name="PowerRebootItem" Text="重启" Click="OnPowerRebootClicked" />
+                                        <MenuFlyoutItem x:Name="PowerShutdownItem" Text="关机" Click="OnPowerShutdownClicked" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="SyncClipboardButton" Grid.Column="0" Content="同步剪贴板" Style="{StaticResource VeloxHudKeyChipStyle}" HorizontalAlignment="Stretch" Click="OnSyncClipboardClicked" />
+                            <Button x:Name="SendFileButton" Grid.Column="1" Content="发送文件" Style="{StaticResource VeloxHudKeyChipStyle}" HorizontalAlignment="Stretch" Click="OnSendFileClicked" />
+                            <Button x:Name="RequestIdrButton" Grid.Column="2" Content="刷新画面" Style="{StaticResource VeloxHudKeyChipStyle}" HorizontalAlignment="Stretch" Click="OnRequestIdrClicked" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Ctrl+Alt+Del" Style="{StaticResource VeloxHudKeyChipStyle}" HorizontalAlignment="Stretch" Click="OnComboCtrlAltDelClicked" />
+                            <Button Grid.Column="1" Content="Win+D" Style="{StaticResource VeloxHudKeyChipStyle}" Click="OnComboWinDClicked" />
+                            <Button Grid.Column="2" Content="Alt+Tab" Style="{StaticResource VeloxHudKeyChipStyle}" Click="OnComboAltTabClicked" />
+                            <Button Grid.Column="3" Content="Esc" Style="{StaticResource VeloxHudKeyChipStyle}" Click="OnComboEscClicked" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Disconnect Danger Capsule -->
+                    <Button x:Name="DisconnectButton"
+                            Content="断开连接"
+                            Style="{StaticResource VeloxDangerCapsuleButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Click="OnDisconnectClicked" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,12 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+        void NavigateToTab(String tag);
+        void EnterStreamSession(String peerDisplayName);
+        void ExitStreamSession();
+        void ApplyThemePreference(String themeKey);
+    }
+}

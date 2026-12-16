@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Master 1024x1024 Velox Brand Logo (exact 1:1 with assets/logo/velox-logo.svg) -->
+    <path android:pathData="M 236,0 H 788 A 236,236 0 0 1 1024,236 V 788 A 236,236 0 0 1 788,1024 H 236 A 236,236 0 0 1 0,788 V 236 A 236,236 0 0 1 236,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="512"
+                android:endY="1024"
+                android:startX="512"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF22242A"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF141416"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner Highlight Rim -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 236,12 H 788 A 224,224 0 0 1 1012,236 V 788 A 224,224 0 0 1 788,1012 H 236 A 224,224 0 0 1 12,788 V 236 A 224,224 0 0 1 236,12 Z"
+        android:strokeAlpha="0.12"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6" />
+    <!-- Outer Hairline Rim -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 236,2 H 788 A 234,234 0 0 1 1022,236 V 788 A 234,234 0 0 1 788,1022 H 236 A 234,234 0 0 1 2,788 V 236 A 234,234 0 0 1 236,2 Z"
+        android:strokeAlpha="0.35"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4" />
+    <!-- 1. Right Companion Wing -->
+    <path
+        android:fillColor="#FFA1A1AA"
+        android:pathData="M 568.35 762.34 L 713.65 492.50 A 64.00 64.00 0 0 0 600.95 431.82 L 455.65 701.66 A 64.00 64.00 0 0 0 568.35 762.34 Z" />
+    <!-- 2. Left Primary Wing -->
+    <path
+        android:fillColor="#FFF5F5F7"
+        android:pathData="M 231.65 346.34 L 455.65 762.34 A 64.00 64.00 0 0 0 568.35 701.66 L 344.35 285.66 A 64.00 64.00 0 0 0 231.65 346.34 Z" />
+    <!-- 3. P2P Live Node -->
+    <path
+        android:fillColor="#FF1677FF"
+        android:pathData="M 672.00 316.00 A 64.00 64.00 0 1 0 800.00 316.00 A 64.00 64.00 0 1 0 672.00 316.00 Z" />
+</vector>

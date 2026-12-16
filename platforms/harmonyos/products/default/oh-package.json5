@@ -1,0 +1,16 @@
+{
+  "name": "default",
+  "version": "1.0.0",
+  "description": "Velox Remote HarmonyOS NEXT Entry HAP composing Lobby, Stream, Files, and Settings features.",
+  "main": "",
+  "author": "Velox Remote",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@velox/core_napi": "file:../../commons/vx_core_napi",
+    "@velox/design_system": "file:../../commons/design_system",
+    "@velox/feature_lobby": "file:../../features/lobby",
+    "@velox/feature_stream": "file:../../features/stream",
+    "@velox/feature_files": "file:../../features/files",
+    "@velox/feature_settings": "file:../../features/settings"
+  }
+}

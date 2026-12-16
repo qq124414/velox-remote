@@ -1,0 +1,9 @@
+namespace VeloxRemote
+{
+    [default_interface]
+    runtimeclass FilesPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        FilesPage();
+        void RefreshTransferState();
+    }
+}

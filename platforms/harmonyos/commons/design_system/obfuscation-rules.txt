@@ -1,0 +1,2 @@
+# Keep exported design tokens, motion curves, and components intact
+-keep-property-name

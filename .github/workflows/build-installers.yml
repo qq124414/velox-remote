@@ -92,8 +92,6 @@ jobs:
   package-windows:
     name: Windows x64 (.exe + portable .zip)
     runs-on: windows-2022
-    env:
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\vcpkg-cache
     defaults:
       run:
         shell: pwsh
@@ -123,7 +121,9 @@ jobs:
 
       - name: Prepare vcpkg binary cache directory and baseline commit
         run: |
-          New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
+          $vcpkgCache = Join-Path $env:RUNNER_TEMP "vcpkg-cache"
+          New-Item -ItemType Directory -Force -Path $vcpkgCache | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$vcpkgCache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $vcpkgManifest = Get-Content "platforms/windows/vcpkg.json" -Raw | ConvertFrom-Json
           $baseline = $vcpkgManifest.'builtin-baseline'
           if ($baseline -and $env:VCPKG_INSTALLATION_ROOT -and (Test-Path "$env:VCPKG_INSTALLATION_ROOT\.git")) {

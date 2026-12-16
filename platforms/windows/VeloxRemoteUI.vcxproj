@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-
   <PropertyGroup Label="Globals">
     <CppWinRTOptimized>true</CppWinRTOptimized>
     <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
@@ -11,16 +9,16 @@
     <RootNamespace>VeloxRemote</RootNamespace>
     <TargetName>VeloxRemoteUI</TargetName>
     <DefaultLanguage>en-US</DefaultLanguage>
-    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
     <AppContainerApplication>false</AppContainerApplication>
     <AppxPackage>false</AppxPackage>
     <ApplicationType>Windows Store</ApplicationType>
     <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <WindowsTargetPlatformMinVersion>10.0.19041.0</WindowsTargetPlatformMinVersion>
-    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
     <UseWinUI>true</UseWinUI>
-    <EnableMsixTooling Condition="'$(VeloxPackaged)'=='true'">true</EnableMsixTooling>
+    <RuntimeIdentifiers>win10-x86;win10-x64;win10-arm64</RuntimeIdentifiers>
+    <EnableMsixTooling>true</EnableMsixTooling>
     <!-- Primary deployment profile: Unpackaged WinUI 3 with explicit MddBootstrapInitialize2 in wWinMain -->
     <WindowsPackageType Condition="'$(VeloxPackaged)'!='true'">None</WindowsPackageType>
     <WindowsPackageType Condition="'$(VeloxPackaged)'=='true'">MSIX</WindowsPackageType>
@@ -32,6 +30,15 @@
     <VeloxMediaCoreLibDir Condition="'$(VeloxMediaCoreLibDir)'==''">$(VeloxMediaBuildDir)\$(Configuration)</VeloxMediaCoreLibDir>
     <VeloxRustLibDir Condition="'$(VeloxRustLibDir)'==''">$(VeloxRootDir)\target\release</VeloxRustLibDir>
   </PropertyGroup>
+
+  <PropertyGroup Label="NuGet">
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <NuGetTargetMoniker>native,Version=v0.0</NuGetTargetMoniker>
+    <NuGetTargetPlatformIdentifier>Windows</NuGetTargetPlatformIdentifier>
+    <NuGetTargetPlatformVersion>$(WindowsTargetPlatformVersion)</NuGetTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
 
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -98,6 +105,8 @@
       <AdditionalOptions>/bigobj /permissive- /Zc:__cplusplus /utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;DISABLE_XAML_GENERATED_MAIN;VELOX_WINUI3=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>
+        $(GeneratedFilesDir);
+        $(GeneratedFilesDir)src\ui;
         $(MSBuildProjectDirectory)\src;
         $(MSBuildProjectDirectory)\src\ui;
         $(VeloxRootDir)\include;
@@ -265,6 +274,7 @@
     <ClCompile Include="src\ui\pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="src\ui\VeloxAppState.cpp" />
     <ClCompile Include="src\ui\App.xaml.cpp">
       <DependentUpon>src\ui\App.xaml</DependentUpon>

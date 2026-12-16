@@ -98,7 +98,7 @@ else
     DEV_KEYSTORE_PATH="${DEV_KEYSTORE_DIR}/velox-dev-release.jks"
     DEV_STORE_PASS="velox-dev-release-store"
     DEV_KEY_ALIAS="velox-release"
-    DEV_KEY_PASS="velox-dev-release-key"
+    DEV_KEY_PASS="${DEV_STORE_PASS}"
 
     KEYTOOL_BIN=""
     if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/keytool" ]]; then

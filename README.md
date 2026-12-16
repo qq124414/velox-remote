@@ -76,7 +76,7 @@ Supports `--only <macos|android|windows>`, `--skip-macos`, `--skip-android`, `--
 ### Automated CI & Release Pipeline (GitHub Actions)
 
 [`.github/workflows/build-installers.yml`](.github/workflows/build-installers.yml) builds all non-HarmonyOS platform clients in parallel on every push/PR to `main`, tag pushes (`v*`), or manual `workflow_dispatch`:
-- `package-macos` (`macos-14`) -> `.dmg` + `.pkg`
+- `package-macos` (`macos-latest`) -> `.dmg` + `.pkg`
 - `package-windows` (`windows-2022`) -> Inno Setup `.exe` + portable `.zip`
 - `package-android` (`ubuntu-latest`) -> signed release `.apk`
 - `checksums` -> downloads all platform artifacts and publishes unified `SHA256SUMS.txt`

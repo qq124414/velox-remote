@@ -32,7 +32,7 @@ env:
 jobs:
   package-macos:
     name: macOS arm64 (.dmg + .pkg)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,6 +52,8 @@ jobs:
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Run Rust core workspace release tests
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_rust_tests }}
@@ -115,6 +117,8 @@ jobs:
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Setup MSBuild (Visual Studio 2022)
         uses: microsoft/setup-msbuild@v2
@@ -254,9 +258,19 @@ jobs:
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
-      - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+      - name: Install cargo-ndk v4.1.2
+        run: |
+          set -euo pipefail
+          TMP_NDK="$(mktemp -d)"
+          curl -fsSL "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-x86_64-unknown-linux-musl-v4.1.2.tgz" \
+            | tar -xz -C "${TMP_NDK}"
+          mkdir -p "${HOME}/.cargo/bin"
+          find "${TMP_NDK}" -type f -name "cargo-ndk" -exec install -m 755 {} "${HOME}/.cargo/bin/cargo-ndk" \;
+          rm -rf "${TMP_NDK}"
+          cargo ndk --version
 
       - name: Prepare optional release signing keystore
         env:

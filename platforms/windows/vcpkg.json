@@ -7,7 +7,6 @@
   "dependencies": [
     "wil",
     "cppwinrt",
-    "vigemclient",
     "nlohmann-json"
   ]
 }

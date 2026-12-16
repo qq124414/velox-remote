@@ -6,6 +6,7 @@
 #include "../../../../include/vx_core.h"
 #endif
 
+#include <d3d11_1.h>
 #include <mfapi.h>
 #include <mferror.h>
 
@@ -1004,7 +1005,7 @@ HRESULT VideoEncoder::InitializeMediaFoundation(ID3D11Device* d3d_device, const 
     wil::com_ptr<IMFAttributes> attrs;
     if (SUCCEEDED(mf_encoder_->GetAttributes(&attrs)) && attrs) {
         attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
-        attrs->SetUINT32(MFT_LOW_LATENCY, TRUE);
+        attrs->SetUINT32(MF_LOW_LATENCY, TRUE);
     }
 
     // Bind D3D11VA device manager for zero-copy VRAM texture submission

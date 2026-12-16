@@ -257,6 +257,8 @@ jobs:
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK_ROOT=${SDK_ROOT}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
+          echo "ANDROID_NDK=${SDK_ROOT}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
 
       - name: Setup Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4

@@ -557,14 +557,21 @@ struct FloatingHudView: View {
             return controller.remoteMonitors
         }
         let count = max(1, Int(controller.telemetry.monitorCount))
-        return (0..<count).map { idx in
-            VeloxRemoteMonitor(
+        let remoteWidth = controller.telemetry.remoteWidth
+        let remoteHeight = controller.telemetry.remoteHeight
+        let remoteHz = controller.telemetry.remoteHz
+        let primaryLabel = s.hudPrimaryMonitor
+        let monitorPrefix = s.hudMonitorN
+        return (0..<count).map { (idx: Int) -> VeloxRemoteMonitor in
+            let monId = "display-\(idx)"
+            let displayName: String = (idx == 0) ? primaryLabel : "\(monitorPrefix) \(idx + 1)"
+            return VeloxRemoteMonitor(
                 index: UInt32(idx),
-                monitorId: "display-\(idx)",
-                name: idx == 0 ? s.hudPrimaryMonitor : "\(s.hudMonitorN) \(idx + 1)",
-                width: controller.telemetry.remoteWidth,
-                height: controller.telemetry.remoteHeight,
-                hz: controller.telemetry.remoteHz,
+                monitorId: monId,
+                name: displayName,
+                width: remoteWidth,
+                height: remoteHeight,
+                hz: remoteHz,
                 isPrimary: idx == 0,
                 isVirtual: false
             )

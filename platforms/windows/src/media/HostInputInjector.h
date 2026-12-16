@@ -48,7 +48,7 @@ public:
     /// Magic extra-info tag (`"VELX"`) distinguishing Velox-injected input from local physical devices.
     static constexpr ULONG_PTR kVeloxInjectedExtraInfo = 0x56454C58ull;
 
-    HostInputInjector() = default;
+    HostInputInjector();
     ~HostInputInjector();
 
     HostInputInjector(const HostInputInjector&) = delete;

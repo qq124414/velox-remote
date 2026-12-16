@@ -71,7 +71,7 @@ public:
     using EncodedAudioCallback = std::function<void(std::span<const uint8_t> opus, uint32_t sample_rate,
                                                     uint16_t channels, uint64_t pts_us, bool is_mic)>;
 
-    WasapiAudioEngine() = default;
+    WasapiAudioEngine();
     ~WasapiAudioEngine();
 
     WasapiAudioEngine(const WasapiAudioEngine&) = delete;

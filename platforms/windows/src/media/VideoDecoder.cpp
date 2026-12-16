@@ -7,6 +7,7 @@
 #endif
 
 #include <avrt.h>
+#include <mfapi.h>
 #include <mferror.h>
 
 #include <algorithm>
@@ -195,7 +196,7 @@ HRESULT VideoDecoder::EnsureDecoderConfigured(VideoCodec codec, uint32_t width, 
                 wil::com_ptr<IMFAttributes> attrs;
                 if (SUCCEEDED(candidate->GetAttributes(&attrs)) && attrs) {
                     attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
-                    attrs->SetUINT32(MFT_LOW_LATENCY, TRUE);
+                    attrs->SetUINT32(MF_LOW_LATENCY, TRUE);
                     attrs->SetUINT32(MF_SA_D3D11_AWARE, TRUE);
                 }
                 if (SUCCEEDED(candidate->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER,

@@ -271,6 +271,8 @@ struct HostInputInjector::PenApi {
     PFN_DestroySyntheticPointerDevice destroy_dev = nullptr;
 };
 
+HostInputInjector::HostInputInjector() = default;
+
 HostInputInjector::~HostInputInjector() {
     Shutdown();
 }

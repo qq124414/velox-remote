@@ -54,7 +54,7 @@ if [[ "${PROFILE}" == "release" ]]; then
 fi
 
 cargo ndk \
-    -p "${ANDROID_PLATFORM}" \
+    --platform "${ANDROID_PLATFORM}" \
     -t arm64-v8a \
     -t x86_64 \
     -o "${JNI_LIBS_DIR}" \

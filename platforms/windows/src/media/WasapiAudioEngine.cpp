@@ -607,6 +607,8 @@ private:
 // WasapiAudioEngine
 // ---------------------------------------------------------------------------
 
+WasapiAudioEngine::WasapiAudioEngine() = default;
+
 WasapiAudioEngine::~WasapiAudioEngine() {
     Shutdown();
 }

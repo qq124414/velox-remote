@@ -53,6 +53,7 @@ export struct LobbyView {
   onCancelConnect: () => void = () => {};
   onLoopbackRequested: () => void = () => {};
   onRefreshDevices: () => void = () => {};
+  onRemoveDevice: (deviceId: string) => void = () => {};
   onToggleHost: (enabled: boolean) => void = () => {};
   onRefreshPin: () => void = () => {};
   onSetCustomPin: (pin: string) => void = () => {};

@@ -40,15 +40,19 @@ export struct VeloxSegmentControl {
   build() {
     Row({ space: 3 }) {
       ForEach(this.items, (item: VeloxSegmentItem) => {
-        Button(item.label, { type: ButtonType.Normal, stateEffect: true })
+        Button({ type: ButtonType.Normal, stateEffect: true }) {
+          Text(item.label)
+            .fontSize(this.compact ? 11.5 : 13)
+            .fontWeight(this.selectedId === item.id ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(this.selectedId === item.id
+              ? this.getPalette().textPrimary
+              : this.getPalette().textSecondary)
+            .fontFeature(VeloxTypography.TABULAR_NUMS)
+            .maxLines(1)
+        }
           .height(this.compact ? 28 : 32)
           .layoutWeight(1)
           .borderRadius(this.compact ? 8.5 : 10)
-          .fontSize(this.compact ? 11.5 : 13)
-          .fontWeight(this.selectedId === item.id ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(this.selectedId === item.id
-            ? this.getPalette().textPrimary
-            : this.getPalette().textSecondary)
           .backgroundColor(this.selectedId === item.id
             ? this.getPalette().bgElevated
             : Color.Transparent)
@@ -63,7 +67,6 @@ export struct VeloxSegmentControl {
             offsetX: 0,
             offsetY: 1
           } : undefined)
-          .fontFeature(VeloxTypography.TABULAR_NUMS)
           .clickEffect(VeloxMotion.tactileLight())
           .onClick(() => {
             if (item.id !== this.selectedId) {

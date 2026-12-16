@@ -24,8 +24,10 @@ DerivedData/
 
 # HarmonyOS NEXT / DevEco Studio / Hvigor
 .hvigor/
+.sign/
 .idea/
 .cxx/
+BuildProfile.ets
 oh_modules/
 **/oh_modules/
 **/build/

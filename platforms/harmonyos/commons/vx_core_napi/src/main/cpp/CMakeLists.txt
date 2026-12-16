@@ -23,6 +23,7 @@ set(VX_FFI_LIB_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../libs/${OHOS_ARCH}/libvx_ffi.
 add_library(vx_ffi SHARED IMPORTED)
 set_target_properties(vx_ffi PROPERTIES
     IMPORTED_LOCATION "${VX_FFI_LIB_PATH}"
+    IMPORTED_SONAME "libvx_ffi.so"
     INTERFACE_INCLUDE_DIRECTORIES "${VELOX_INCLUDE_DIR}"
 )
 

@@ -267,7 +267,7 @@ bool VxOhAudioEngine::EnsurePlaybackPipelineLocked(uint32_t sampleRate, uint16_t
 
     OH_AudioStreamBuilder_SetSamplingRate(builder, static_cast<int32_t>(sampleRate));
     OH_AudioStreamBuilder_SetChannelCount(builder, static_cast<int32_t>(channels));
-    OH_AudioStreamBuilder_SetSampleFormat(builder, AUDIOSTREAM_SAMPLE_FORMAT_S16LE);
+    OH_AudioStreamBuilder_SetSampleFormat(builder, AUDIOSTREAM_SAMPLE_S16LE);
     OH_AudioStreamBuilder_SetEncodingType(builder, AUDIOSTREAM_ENCODING_TYPE_RAW);
     OH_AudioStreamBuilder_SetLatencyMode(builder, AUDIOSTREAM_LATENCY_MODE_FAST);
     OH_AudioStreamBuilder_SetRendererInfo(builder, AUDIOSTREAM_USAGE_GAME);
@@ -437,7 +437,7 @@ bool VxOhAudioEngine::StartMicPipelineLocked() {
 
     OH_AudioStreamBuilder_SetSamplingRate(builder, static_cast<int32_t>(kDefaultSampleRate));
     OH_AudioStreamBuilder_SetChannelCount(builder, static_cast<int32_t>(kMicChannels));
-    OH_AudioStreamBuilder_SetSampleFormat(builder, AUDIOSTREAM_SAMPLE_FORMAT_S16LE);
+    OH_AudioStreamBuilder_SetSampleFormat(builder, AUDIOSTREAM_SAMPLE_S16LE);
     OH_AudioStreamBuilder_SetEncodingType(builder, AUDIOSTREAM_ENCODING_TYPE_RAW);
     OH_AudioStreamBuilder_SetLatencyMode(builder, AUDIOSTREAM_LATENCY_MODE_FAST);
     OH_AudioStreamBuilder_SetCapturerInfo(builder, AUDIOSTREAM_SOURCE_TYPE_VOICE_COMMUNICATION);

@@ -1,4 +1,4 @@
-import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want, wantAgent } from '@kit.AbilityKit';
+import { AbilityConstant, common, Configuration, ConfigurationConstant, UIAbility, Want, wantAgent } from '@kit.AbilityKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { display, window } from '@kit.ArkUI';
@@ -31,11 +31,11 @@ export const APP_STORAGE_DEVICE_NAME: string = 'veloxDeviceName';
  */
 export class EntryWindowController {
   private mainWindow: window.Window | undefined = undefined;
-  private abilityContext: UIAbility['context'] | undefined = undefined;
+  private abilityContext: common.UIAbilityContext | undefined = undefined;
   private backgroundRunning: boolean = false;
   private immersiveActive: boolean = false;
 
-  public attach(ctx: UIAbility['context'], win: window.Window): void {
+  public attach(ctx: common.UIAbilityContext, win: window.Window): void {
     this.abilityContext = ctx;
     this.mainWindow = win;
   }

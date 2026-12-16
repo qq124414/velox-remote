@@ -24,6 +24,13 @@ LIBS_ROOT="${OHOS_ROOT}/commons/vx_core_napi/src/main/libs"
 # Default to arm64-v8a; pass "all" or "x86_64" to include emulator ABI.
 TARGET_MODE="${1:-arm64}"
 
+# Prefer rustup toolchain shims over keg-only/Homebrew system rustc when present.
+if [[ -d "/opt/homebrew/opt/rustup/bin" ]]; then
+    export PATH="/opt/homebrew/opt/rustup/bin:${HOME}/.cargo/bin:${PATH}"
+elif [[ -d "${HOME}/.cargo/bin" ]]; then
+    export PATH="${HOME}/.cargo/bin:${PATH}"
+fi
+
 # Auto-detect DevEco Studio Native SDK on macOS if OHOS_NDK_HOME is unset.
 if [[ -z "${OHOS_NDK_HOME:-}" ]]; then
     for candidate in \

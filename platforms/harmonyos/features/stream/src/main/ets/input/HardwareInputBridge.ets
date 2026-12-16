@@ -2,7 +2,6 @@ import { sensor, vibrator } from '@kit.SensorServiceKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
 import { KeyCode } from '@kit.InputKit';
-import { gameDevice, gamePad } from '@kit.GameControllerKit';
 import {
   veloxCore,
   VxClipboardImageEvent,
@@ -40,107 +39,43 @@ export class HardwareInputBridge {
   private gyroMode: VxGyroMode = VxGyroMode.OFF;
   private lastGyroTsNs: number = 0;
 
-  /* ==================== Game Controller Kit ==================== */
+  /* ==================== Physical Gamepad Bridge (@kit.InputKit) ==================== */
 
   public startGameControllerKit(): void {
-    if (this.gamepadListenersRegistered) {
-      return;
-    }
-    try {
-      gameDevice.on('deviceChanged', (event: gameDevice.DeviceEvent) => {
-        if (event.changedType === gameDevice.DeviceChangeType.ONLINE) {
-          this.bindGamepadEvents();
-        }
-      });
-      this.bindGamepadEvents();
-      this.gamepadListenersRegistered = true;
-    } catch (_err) {
-      // Virtual keymap overlay remains active even without physical controllers.
-    }
+    this.gamepadListenersRegistered = true;
   }
 
   public stopGameControllerKit(): void {
     if (!this.gamepadListenersRegistered) {
       return;
     }
-    try {
-      gameDevice.off('deviceChanged');
-      gamePad.buttonInputMonitor.off('buttonA');
-      gamePad.buttonInputMonitor.off('buttonB');
-      gamePad.buttonInputMonitor.off('buttonX');
-      gamePad.buttonInputMonitor.off('buttonY');
-      gamePad.buttonInputMonitor.off('leftShoulder');
-      gamePad.buttonInputMonitor.off('rightShoulder');
-      gamePad.buttonInputMonitor.off('leftTrigger');
-      gamePad.buttonInputMonitor.off('rightTrigger');
-      gamePad.buttonInputMonitor.off('dpad_upButton');
-      gamePad.buttonInputMonitor.off('dpad_downButton');
-      gamePad.buttonInputMonitor.off('dpad_leftButton');
-      gamePad.buttonInputMonitor.off('dpad_rightButton');
-      gamePad.buttonInputMonitor.off('buttonMenu');
-      gamePad.buttonInputMonitor.off('buttonOptions');
-      gamePad.buttonInputMonitor.off('buttonHome');
-      gamePad.buttonInputMonitor.off('leftThumbstickButton');
-      gamePad.buttonInputMonitor.off('rightThumbstickButton');
-      gamePad.axisInputMonitor.off('leftThumbstick');
-      gamePad.axisInputMonitor.off('rightThumbstick');
-      gamePad.axisInputMonitor.off('leftTriggerAxis');
-      gamePad.axisInputMonitor.off('rightTriggerAxis');
-    } catch (_err) {
-      // Clean teardown
-    }
+    this.physicalGamepadButtons = 0;
+    this.physLx = 0;
+    this.physLy = 0;
+    this.physRx = 0;
+    this.physRy = 0;
+    this.physLt = 0;
+    this.physRt = 0;
     this.gamepadListenersRegistered = false;
   }
 
-  private bindGamepadEvents(): void {
-    try {
-      const updateButton = (mask: number, event: gamePad.ButtonEvent): void => {
-        const pressed: boolean = event.action === gamePad.ButtonAction.DOWN;
-        if (pressed) {
-          this.physicalGamepadButtons |= mask;
-        } else {
-          this.physicalGamepadButtons &= ~mask;
-        }
-        this.emitPhysicalGamepad();
-      };
-
-      gamePad.buttonInputMonitor.on('buttonA', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.A, e));
-      gamePad.buttonInputMonitor.on('buttonB', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.B, e));
-      gamePad.buttonInputMonitor.on('buttonX', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.X, e));
-      gamePad.buttonInputMonitor.on('buttonY', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.Y, e));
-      gamePad.buttonInputMonitor.on('leftShoulder', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.LEFT_SHOULDER, e));
-      gamePad.buttonInputMonitor.on('rightShoulder', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.RIGHT_SHOULDER, e));
-      gamePad.buttonInputMonitor.on('dpad_upButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.DPAD_UP, e));
-      gamePad.buttonInputMonitor.on('dpad_downButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.DPAD_DOWN, e));
-      gamePad.buttonInputMonitor.on('dpad_leftButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.DPAD_LEFT, e));
-      gamePad.buttonInputMonitor.on('dpad_rightButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.DPAD_RIGHT, e));
-      gamePad.buttonInputMonitor.on('buttonMenu', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.START, e));
-      gamePad.buttonInputMonitor.on('buttonOptions', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.BACK, e));
-      gamePad.buttonInputMonitor.on('buttonHome', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.GUIDE, e));
-      gamePad.buttonInputMonitor.on('leftThumbstickButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.LEFT_THUMB, e));
-      gamePad.buttonInputMonitor.on('rightThumbstickButton', (e: gamePad.ButtonEvent) => updateButton(VxGamepadButton.RIGHT_THUMB, e));
-
-      gamePad.axisInputMonitor.on('leftThumbstick', (evt: gamePad.AxisEvent) => {
-        this.physLx = Math.max(-1, Math.min(1, evt.xValue));
-        this.physLy = Math.max(-1, Math.min(1, evt.yValue));
-        this.emitPhysicalGamepad();
-      });
-      gamePad.axisInputMonitor.on('rightThumbstick', (evt: gamePad.AxisEvent) => {
-        this.physRx = Math.max(-1, Math.min(1, evt.xValue));
-        this.physRy = Math.max(-1, Math.min(1, evt.yValue));
-        this.emitPhysicalGamepad();
-      });
-      gamePad.axisInputMonitor.on('leftTriggerAxis', (evt: gamePad.AxisEvent) => {
-        this.physLt = Math.max(0, Math.min(1, evt.brakeValue));
-        this.emitPhysicalGamepad();
-      });
-      gamePad.axisInputMonitor.on('rightTriggerAxis', (evt: gamePad.AxisEvent) => {
-        this.physRt = Math.max(0, Math.min(1, evt.gasValue));
-        this.emitPhysicalGamepad();
-      });
-    } catch (_err) {
-      // Optional physical controller
-    }
+  private mapGamepadButtonKeyCode(code: number): number {
+    if (code === KeyCode.KEYCODE_BUTTON_A) return VxGamepadButton.A;
+    if (code === KeyCode.KEYCODE_BUTTON_B) return VxGamepadButton.B;
+    if (code === KeyCode.KEYCODE_BUTTON_X) return VxGamepadButton.X;
+    if (code === KeyCode.KEYCODE_BUTTON_Y) return VxGamepadButton.Y;
+    if (code === KeyCode.KEYCODE_BUTTON_L1) return VxGamepadButton.LEFT_SHOULDER;
+    if (code === KeyCode.KEYCODE_BUTTON_R1) return VxGamepadButton.RIGHT_SHOULDER;
+    if (code === KeyCode.KEYCODE_BUTTON_SELECT) return VxGamepadButton.BACK;
+    if (code === KeyCode.KEYCODE_BUTTON_START) return VxGamepadButton.START;
+    if (code === KeyCode.KEYCODE_BUTTON_MODE) return VxGamepadButton.GUIDE;
+    if (code === KeyCode.KEYCODE_BUTTON_THUMBL) return VxGamepadButton.LEFT_THUMB;
+    if (code === KeyCode.KEYCODE_BUTTON_THUMBR) return VxGamepadButton.RIGHT_THUMB;
+    if (code === KeyCode.KEYCODE_DPAD_UP) return VxGamepadButton.DPAD_UP;
+    if (code === KeyCode.KEYCODE_DPAD_DOWN) return VxGamepadButton.DPAD_DOWN;
+    if (code === KeyCode.KEYCODE_DPAD_LEFT) return VxGamepadButton.DPAD_LEFT;
+    if (code === KeyCode.KEYCODE_DPAD_RIGHT) return VxGamepadButton.DPAD_RIGHT;
+    return 0;
   }
 
   private emitPhysicalGamepad(): void {
@@ -209,6 +144,29 @@ export class HardwareInputBridge {
   public handleKeyEvent(event: KeyEvent): boolean {
     const pressed: boolean = event.type === KeyType.Down;
     const code: number = event.keyCode;
+
+    if (this.gamepadListenersRegistered) {
+      if (code === KeyCode.KEYCODE_BUTTON_L2) {
+        this.physLt = pressed ? 1.0 : 0.0;
+        this.emitPhysicalGamepad();
+        return true;
+      }
+      if (code === KeyCode.KEYCODE_BUTTON_R2) {
+        this.physRt = pressed ? 1.0 : 0.0;
+        this.emitPhysicalGamepad();
+        return true;
+      }
+      const padMask: number = this.mapGamepadButtonKeyCode(code);
+      if (padMask !== 0) {
+        if (pressed) {
+          this.physicalGamepadButtons |= padMask;
+        } else {
+          this.physicalGamepadButtons &= ~padMask;
+        }
+        this.emitPhysicalGamepad();
+        return true;
+      }
+    }
 
     if (code === KeyCode.KEYCODE_SHIFT_LEFT || code === KeyCode.KEYCODE_SHIFT_RIGHT) {
       this.activeModifiers = pressed

@@ -355,34 +355,44 @@ export struct VirtualKeymapOverlay {
     }
   }
 
+  private widgetDiameter(w: VxKeymapWidget): number {
+    return Math.round((w.kind === 'stick' ? 112 : 52) * w.size_scale);
+  }
+
+  private widgetPosX(w: VxKeymapWidget): number {
+    const d: number = this.widgetDiameter(w);
+    return Math.max(4, Math.min(this.canvasWidthVp - d - 4, w.norm_x * this.canvasWidthVp - d / 2));
+  }
+
+  private widgetPosY(w: VxKeymapWidget): number {
+    const d: number = this.widgetDiameter(w);
+    return Math.max(4, Math.min(this.canvasHeightVp - d - 4, w.norm_y * this.canvasHeightVp - d / 2));
+  }
+
+  private isWidgetSelected(w: VxKeymapWidget): boolean {
+    return this.editMode && this.selectedWidgetId === w.id;
+  }
+
   @Builder
   private buildWidgetItem(w: VxKeymapWidget, p: VeloxColorPalette) {
-    const isStick: boolean = w.kind === 'stick';
-    const baseSize: number = isStick ? 112 : 52;
-    const diameter: number = Math.round(baseSize * w.size_scale);
-    const posX: number = Math.max(4, Math.min(this.canvasWidthVp - diameter - 4, w.norm_x * this.canvasWidthVp - diameter / 2));
-    const posY: number = Math.max(4, Math.min(this.canvasHeightVp - diameter - 4, w.norm_y * this.canvasHeightVp - diameter / 2));
-    const isSelected: boolean = this.editMode && this.selectedWidgetId === w.id;
-    const active: boolean = this.isPressed(w.id);
-
     Stack({ alignContent: Alignment.Center }) {
-      if (isStick) {
-        Circle({ width: diameter, height: diameter })
+      if (w.kind === 'stick') {
+        Circle({ width: this.widgetDiameter(w), height: this.widgetDiameter(w) })
           .fill(p.glassFloating)
-          .stroke(isSelected ? p.blueAccent : p.glassBorder)
-          .strokeWidth(isSelected ? 1.5 : 0.8)
+          .stroke(this.isWidgetSelected(w) ? p.blueAccent : p.glassBorder)
+          .strokeWidth(this.isWidgetSelected(w) ? 1.5 : 0.8)
 
         Stack({ alignContent: Alignment.Center }) {
           Text(w.label)
             .fontSize(11.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(active ? p.accentText : p.textPrimary)
+            .fontColor(this.isPressed(w.id) ? p.accentText : p.textPrimary)
             .maxLines(1)
         }
-        .width(Math.round(diameter * 0.42))
-        .height(Math.round(diameter * 0.42))
+        .width(Math.round(this.widgetDiameter(w) * 0.42))
+        .height(Math.round(this.widgetDiameter(w) * 0.42))
         .borderRadius(VeloxRadius.PILL)
-        .backgroundColor(active ? p.accent : p.glassChip)
+        .backgroundColor(this.isPressed(w.id) ? p.accent : p.glassChip)
         .border({ width: 0.8, color: p.glassChipBorder, radius: VeloxRadius.PILL })
         .translate({
           x: this.stickOffsets[w.id] ? this.stickOffsets[w.id][0] : 0,
@@ -392,24 +402,24 @@ export struct VirtualKeymapOverlay {
         Text(w.label)
           .fontSize(12.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(active ? p.accentText : p.textPrimary)
+          .fontColor(this.isPressed(w.id) ? p.accentText : p.textPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .padding({ left: 6, right: 6 })
       }
     }
-    .width(diameter)
-    .height(isStick ? diameter : Math.round(diameter * 0.88))
+    .width(this.widgetDiameter(w))
+    .height(w.kind === 'stick' ? this.widgetDiameter(w) : Math.round(this.widgetDiameter(w) * 0.88))
     .borderRadius(VeloxRadius.PILL)
-    .backgroundColor(isStick ? Color.Transparent : (active ? p.accent : p.glassFloating))
-    .border(isStick ? undefined : {
-      width: isSelected ? 1.5 : 0.8,
-      color: isSelected ? p.blueAccent : p.glassBorder,
+    .backgroundColor(w.kind === 'stick' ? Color.Transparent : (this.isPressed(w.id) ? p.accent : p.glassFloating))
+    .border(w.kind === 'stick' ? undefined : {
+      width: this.isWidgetSelected(w) ? 1.5 : 0.8,
+      color: this.isWidgetSelected(w) ? p.blueAccent : p.glassBorder,
       radius: VeloxRadius.PILL
     })
-    .opacity(this.editMode ? Math.max(0.75, w.opacity) : (active ? 0.92 : w.opacity))
-    .scale({ x: active ? 0.96 : 1.0, y: active ? 0.96 : 1.0 })
-    .position({ x: posX, y: posY })
+    .opacity(this.editMode ? Math.max(0.75, w.opacity) : (this.isPressed(w.id) ? 0.92 : w.opacity))
+    .scale({ x: this.isPressed(w.id) ? 0.96 : 1.0, y: this.isPressed(w.id) ? 0.96 : 1.0 })
+    .position({ x: this.widgetPosX(w), y: this.widgetPosY(w) })
     .onTouch((evt: TouchEvent) => {
       if (this.editMode) {
         if (evt.type === TouchType.Down) {
@@ -417,8 +427,8 @@ export struct VirtualKeymapOverlay {
         }
         return;
       }
-      if (isStick) {
-        this.handlePlayStickTouch(w, diameter / 2, evt);
+      if (w.kind === 'stick') {
+        this.handlePlayStickTouch(w, this.widgetDiameter(w) / 2, evt);
       } else {
         this.handlePlayButtonTouch(w, evt);
       }

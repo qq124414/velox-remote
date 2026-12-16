@@ -6,12 +6,16 @@
       "arguments": "",
       "cppFlags": "-std=c++17 -Wall -Wextra",
       "abiFilters": [
-        "arm64-v8a",
-        "x86_64"
+        "arm64-v8a"
       ]
     },
     "nativeLib": {
-      "headerPath": "src/main/cpp"
+      "headerPath": "src/main/cpp",
+      "filter": {
+        "pickLasts": [
+          "**/libvx_ffi.so"
+        ]
+      }
     }
   },
   "buildOptionSet": [

@@ -737,7 +737,7 @@ async fn build_connect_plan(
         if let Some(rec) = state.devices.get(&digits) {
             for ep in &rec.addresses {
                 if let Ok(addr) = ep.parse::<SocketAddr>() {
-                    if !candidates.contains(&addr) {
+                    if vx_net::is_dialable_ip(addr.ip()) && !candidates.contains(&addr) {
                         candidates.push(addr);
                     }
                 }
@@ -771,7 +771,7 @@ async fn build_connect_plan(
                                 .map(|ip| SocketAddr::new(ip, entry.host_port))
                         });
                         if let Some(a) = parsed {
-                            if !candidates.contains(&a) {
+                            if vx_net::is_dialable_ip(a.ip()) && !candidates.contains(&a) {
                                 candidates.push(a);
                             }
                         }
@@ -785,6 +785,12 @@ async fn build_connect_plan(
                 }
             }
         }
+
+        candidates.sort_by(|a, b| {
+            vx_net::ip_dial_priority(a.ip())
+                .cmp(&vx_net::ip_dial_priority(b.ip()))
+                .then_with(|| a.to_string().cmp(&b.to_string()))
+        });
 
         if candidates.is_empty() && relay_hint.is_none() {
             return Err(NetError::Resolution(format!(

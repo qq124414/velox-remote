@@ -25,23 +25,37 @@ enum VeloxDiagnosticsProbe {
         )
     }
 
+    static func refreshPermissionFlags(into current: inout VeloxSystemDiagnostics) {
+        let perms = VeloxMediaDiagnostics.currentPermissions()
+        current.screenRecordingGranted = perms.screenRecording
+        current.accessibilityGranted = perms.accessibility
+        current.microphoneAuthorized = perms.microphone
+    }
+
+    private static func openPrivacyPreferences(anchor: String) {
+        // Prefer modern macOS 13+ ExtensionKit System Settings identifier, falling back to legacy pane ID.
+        let candidates = [
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(anchor)",
+            "x-apple.systempreferences:com.apple.preference.security?\(anchor)",
+        ]
+        for raw in candidates {
+            if let url = URL(string: raw), NSWorkspace.shared.open(url) {
+                return
+            }
+        }
+    }
+
     static func openScreenRecordingPreferences() {
         _ = VeloxMediaDiagnostics.requestScreenRecordingPermission()
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
-        }
+        openPrivacyPreferences(anchor: "Privacy_ScreenCapture")
     }
 
     static func openAccessibilityPreferences() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
+        openPrivacyPreferences(anchor: "Privacy_Accessibility")
     }
 
     static func openMicrophonePreferences() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-            NSWorkspace.shared.open(url)
-        }
+        openPrivacyPreferences(anchor: "Privacy_Microphone")
     }
 
     @discardableResult
@@ -88,7 +102,9 @@ enum VeloxDiagnosticsProbe {
                 )
                 if res == 0 {
                     let ip = String(cString: hostBuffer)
-                    if !ip.hasPrefix("169.254.") && !ipv4List.contains(ip) {
+                    let isLinkLocal = ip.hasPrefix("169.254.")
+                    let isFakeTun = ip.hasPrefix("198.18.") || ip.hasPrefix("198.19.")
+                    if !isLinkLocal && !isFakeTun && !ipv4List.contains(ip) {
                         ipv4List.append(ip)
                     }
                 }
@@ -105,13 +121,33 @@ enum VeloxDiagnosticsProbe {
                 if res == 0 {
                     let rawIp = String(cString: hostBuffer)
                     let ip = rawIp.split(separator: "%").first.map(String.init) ?? rawIp
-                    if !ip.lowercased().hasPrefix("fe80:") && ip != "::1" && !ipv6List.contains(ip) {
+                    let lower = ip.lowercased()
+                    if !lower.hasPrefix("fe80:")
+                        && !lower.hasPrefix("fdfe:dcba:9876:")
+                        && ip != "::1"
+                        && !ipv6List.contains(ip)
+                    {
                         ipv6List.append(ip)
                     }
                 }
             }
         }
 
+        ipv4List.sort { lhs, rhs in
+            ipv4SortPriority(lhs) < ipv4SortPriority(rhs)
+        }
+
         return (ipv4List, ipv6List)
+    }
+
+    private static func ipv4SortPriority(_ ip: String) -> Int {
+        if ip.hasPrefix("192.168.") || ip.hasPrefix("10.") {
+            return 0
+        }
+        let parts = ip.split(separator: ".").compactMap { Int($0) }
+        if parts.count == 4 && parts[0] == 172 && (16...31).contains(parts[1]) {
+            return 0
+        }
+        return 1
     }
 }

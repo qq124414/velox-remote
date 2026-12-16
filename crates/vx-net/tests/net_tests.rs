@@ -638,3 +638,92 @@ fn wol_magic_packet_parsing_and_framing() {
         assert_eq!(&pkt[6 + i * 6..12 + i * 6], &mac);
     }
 }
+
+#[test]
+fn dialable_ip_filters_clash_tun_and_link_local_and_prioritizes_lan() {
+    use vx_net::{ip_dial_priority, is_dialable_ip};
+
+    let blocked: [&str; 8] = [
+        "127.0.0.1",
+        "0.0.0.0",
+        "169.254.12.34",
+        "198.18.0.1",
+        "198.19.255.42",
+        "::1",
+        "fe80::1",
+        "fdfe:dcba:9876::1",
+    ];
+    for raw in blocked {
+        let ip: IpAddr = raw.parse().unwrap();
+        assert!(!is_dialable_ip(ip), "expected {raw} to be excluded");
+    }
+
+    let lan_v4: IpAddr = "192.168.1.11".parse().unwrap();
+    let tailscale_v4: IpAddr = "100.64.0.12".parse().unwrap();
+    let global_v6: IpAddr = "2408:8352:3800:3386::1".parse().unwrap();
+    let ula_v6: IpAddr = "fd12:3456:789a::1".parse().unwrap();
+
+    for ip in [lan_v4, tailscale_v4, global_v6, ula_v6] {
+        assert!(is_dialable_ip(ip), "expected {ip} to be dialable");
+    }
+    assert!(ip_dial_priority(lan_v4) < ip_dial_priority(tailscale_v4));
+    assert!(ip_dial_priority(tailscale_v4) < ip_dial_priority(global_v6));
+    assert!(ip_dial_priority(global_v6) < ip_dial_priority(ula_v6));
+}
+
+#[tokio::test]
+async fn dual_stack_host_accepts_ipv4_client_and_reports_auth_failed_cleanly() {
+    let host_state = EngineState::new(EngineConfig {
+        device_name: Some("DualStack-Host".into()),
+        os_type: Some("macos".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+    let client_state = EngineState::new(EngineConfig {
+        device_name: Some("DualStack-Client".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+
+    let host = QuicHost::start(
+        SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0),
+        Arc::clone(&host_state),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(HostCallbacks::default()),
+    )
+    .unwrap();
+    let port = host.local_addr().port();
+    let target_v4 = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    let valid_pin = host_state.identity.verify_pin();
+    let wrong_pin = if valid_pin == "000000" {
+        "999999"
+    } else {
+        "000000"
+    };
+
+    let bad = QuicClient::connect(
+        target_v4,
+        wrong_pin,
+        Arc::clone(&client_state),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(ClientCallbacks::default()),
+    )
+    .await;
+    assert!(
+        matches!(bad, Err(NetError::AuthFailed(_))),
+        "expected AuthFailed on wrong PIN over dual-stack IPv4, got: {:?}",
+        bad.err()
+    );
+
+    let ok = QuicClient::connect(
+        target_v4,
+        &valid_pin,
+        Arc::clone(&client_state),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(ClientCallbacks::default()),
+    )
+    .await
+    .expect("dual-stack host should accept valid PIN from IPv4 client");
+    ok.disconnect();
+    host.shutdown();
+}

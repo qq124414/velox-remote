@@ -1,22 +1,20 @@
+import { SubHeader } from '@kit.ArkUI';
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  APP_STORAGE_THEME_MODE,
   formatDeviceIdGrouped,
   OnlinePulseDot,
-  resolveVeloxPalette,
   VeloxBadgeTone,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxEmptyState,
   VeloxIcon,
   VeloxLanguageMode,
+  VeloxMotion,
   VeloxRadius,
   VeloxSecondaryCapsuleButton,
   VeloxSpacing,
   VeloxStatusBadge,
-  VeloxThemeMode,
   VeloxTypography,
   VXL
 } from '@velox/design_system';
@@ -29,16 +27,13 @@ import { HostHeroCard } from '../components/HostHeroCard';
 import { QuickConnectBar } from '../components/QuickConnectBar';
 
 /**
- * Screen 1: Remote Control (远程控制) — docs/DESIGN_SYSTEM.md §4.2.
- * Clean single-line title (no subtitle), Allow Remote Control card, Connect card,
- * and clean Nearby quick list (max 3 rows, max 1 badge per row).
- * Strictly Layer 2 (@velox/feature_lobby): imports ONLY @velox/design_system & @velox/core_napi.
+ * Screen 1: Remote Control (远程控制).
+ * Uses official HarmonyOS List + chainAnimation + EdgeEffect.Spring + SubHeader + ListItemGroup(CARD)
+ * and 100% native $r('sys.color.*') / $r('sys.float.corner_radius_level*') resources.
  */
 @Component
 export struct LobbyView {
   @StorageProp(APP_STORAGE_BREAKPOINT) currentBreakpoint: string = 'sm';
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
 
@@ -61,10 +56,6 @@ export struct LobbyView {
   @State private quickTarget: string = '';
   @State private quickPin: string = '';
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
   }
@@ -74,10 +65,13 @@ export struct LobbyView {
   }
 
   private resolveTargetForDevice(device: VxDiscoveredDevice): string {
+    if (device.device_id.length > 0) {
+      return device.device_id;
+    }
     if (device.addresses.length > 0) {
       return device.addresses[0];
     }
-    return device.device_id;
+    return '';
   }
 
   private getRouteLabel(routeHint: string): string {
@@ -106,26 +100,34 @@ export struct LobbyView {
   }
 
   @Builder
-  private buildNearbyRow(device: VxDiscoveredDevice, p: VeloxColorPalette) {
+  private buildNearbyHeader() {
+    SubHeader({
+      secondaryTitle: this.t('lobby.nearby_title')
+    })
+  }
+
+  @Builder
+  private buildNearbyRow(device: VxDiscoveredDevice) {
     Row({ space: VeloxSpacing.MD }) {
       Stack({ alignContent: Alignment.Center }) {
         VeloxIcon({
           name: 'matebook',
-          iconSize: 17,
-          iconColor: p.textPrimary
+          iconSize: 18,
+          iconColor: VeloxColor.iconPrimary
         })
       }
-      .width(34)
-      .height(34)
-      .borderRadius(9)
-      .backgroundColor(p.inputBg)
+      .width(38)
+      .height(38)
+      .borderRadius(VeloxRadius.SM)
+      .backgroundColor(VeloxColor.inputBg)
+      .clip(true)
 
       Column({ space: 2 }) {
         Row({ space: 6 }) {
           Text(device.name.length > 0 ? device.name : this.t('lobby.device_default_name'))
             .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
             .fontWeight(FontWeight.Medium)
-            .fontColor(p.textPrimary)
+            .fontColor(VeloxColor.textPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           OnlinePulseDot({ online: device.online, dotSize: 7 })
@@ -133,7 +135,7 @@ export struct LobbyView {
 
         Text(formatDeviceIdGrouped(device.device_id))
           .fontSize(12)
-          .fontColor(p.textSecondary)
+          .fontColor(VeloxColor.textSecondary)
           .fontFeature(VeloxTypography.TABULAR_NUMS)
       }
       .alignItems(HorizontalAlign.Start)
@@ -163,76 +165,17 @@ export struct LobbyView {
       })
     }
     .width('100%')
-    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: VeloxSpacing.MD, bottom: VeloxSpacing.MD })
-    .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(p.cardBg)
-    .border({ width: 0.8, color: p.cardBorder, radius: VeloxRadius.CARD })
+    .padding({ left: VeloxSpacing.MD, right: VeloxSpacing.MD, top: VeloxSpacing.MD, bottom: VeloxSpacing.MD })
+    .borderRadius(VeloxRadius.MD)
     .alignItems(VerticalAlign.Center)
+    .clickEffect(VeloxMotion.tactileLight())
+    .hoverEffect(HoverEffect.Highlight)
   }
 
   build() {
-    Scroll() {
-      Column({ space: VeloxSpacing.LG }) {
-        // Clean Single-Line Page Heading (no preachy subtitle)
-        if (this.currentBreakpoint !== 'sm') {
-          Text(this.t('lobby.title'))
-            .fontSize(VeloxTypography.TITLE_PAGE_SIZE)
-            .fontWeight(FontWeight.Bold)
-            .lineHeight(VeloxTypography.TITLE_PAGE_LINE_HEIGHT)
-            .fontColor(this.getPalette().textPrimary)
-            .width('100%')
-        }
-
-        if (this.currentBreakpoint === 'sm') {
-          // Mobile order per DESIGN_SYSTEM.md §4.1: Connect card first, Host card below
-          QuickConnectBar({
-            targetText: $quickTarget,
-            pinText: $quickPin,
-            isConnecting: this.connectionState === VxConnectionState.CONNECTING,
-            onConnect: (target: string, pin: string) => {
-              this.onConnectRequested(target, pin, target);
-            },
-            onCancelConnect: () => {
-              this.onCancelConnect();
-            },
-            onStartLoopback: () => {
-              this.onLoopbackRequested();
-            }
-          })
-
-          HostHeroCard({
-            deviceName: this.deviceName,
-            hostReady: $hostReady,
-            identity: $identity,
-            autoHidePin: this.autoHidePin,
-            onToggleHost: (enabled: boolean) => {
-              this.onToggleHost(enabled);
-            },
-            onRefreshPin: () => {
-              this.onRefreshPin();
-            },
-            onSetCustomPin: (pin: string) => {
-              this.onSetCustomPin(pin);
-            }
-          })
-        } else {
-          // Desktop/Tablet order per DESIGN_SYSTEM.md §4.1: Allow Control card first, Connect card below
-          HostHeroCard({
-            deviceName: this.deviceName,
-            hostReady: $hostReady,
-            identity: $identity,
-            autoHidePin: this.autoHidePin,
-            onToggleHost: (enabled: boolean) => {
-              this.onToggleHost(enabled);
-            },
-            onRefreshPin: () => {
-              this.onRefreshPin();
-            },
-            onSetCustomPin: (pin: string) => {
-              this.onSetCustomPin(pin);
-            }
-          })
-
+    List({ space: VeloxSpacing.MD }) {
+      if (this.currentBreakpoint === 'sm') {
+        ListItem() {
           QuickConnectBar({
             targetText: $quickTarget,
             pinText: $quickPin,
@@ -249,43 +192,103 @@ export struct LobbyView {
           })
         }
 
-        // Nearby Quick List
-        Text(this.t('lobby.nearby_title'))
-          .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.getPalette().textPrimary)
-          .width('100%')
-          .margin({ top: VeloxSpacing.XS })
-
-        if (this.getNearbyPreview().length === 0) {
-          VeloxEmptyState({
-            iconName: 'devices',
-            title: this.t('lobby.empty_devices_title'),
-            subtitle: this.t('lobby.empty_devices_desc')
+        ListItem() {
+          HostHeroCard({
+            deviceName: this.deviceName,
+            hostReady: $hostReady,
+            identity: $identity,
+            autoHidePin: this.autoHidePin,
+            onToggleHost: (enabled: boolean) => {
+              this.onToggleHost(enabled);
+            },
+            onRefreshPin: () => {
+              this.onRefreshPin();
+            },
+            onSetCustomPin: (pin: string) => {
+              this.onSetCustomPin(pin);
+            }
           })
-        } else {
-          Column({ space: VeloxSpacing.SM }) {
-            ForEach(this.getNearbyPreview(), (dev: VxDiscoveredDevice) => {
-              this.buildNearbyRow(dev, this.getPalette());
-            }, (dev: VxDiscoveredDevice) => `${dev.device_id}_${dev.online}_${dev.route_hint}`)
+        }
+      } else {
+        ListItem() {
+          HostHeroCard({
+            deviceName: this.deviceName,
+            hostReady: $hostReady,
+            identity: $identity,
+            autoHidePin: this.autoHidePin,
+            onToggleHost: (enabled: boolean) => {
+              this.onToggleHost(enabled);
+            },
+            onRefreshPin: () => {
+              this.onRefreshPin();
+            },
+            onSetCustomPin: (pin: string) => {
+              this.onSetCustomPin(pin);
+            }
+          })
+        }
+
+        ListItem() {
+          QuickConnectBar({
+            targetText: $quickTarget,
+            pinText: $quickPin,
+            isConnecting: this.connectionState === VxConnectionState.CONNECTING,
+            onConnect: (target: string, pin: string) => {
+              this.onConnectRequested(target, pin, target);
+            },
+            onCancelConnect: () => {
+              this.onCancelConnect();
+            },
+            onStartLoopback: () => {
+              this.onLoopbackRequested();
+            }
+          })
+        }
+      }
+
+      if (this.getNearbyPreview().length === 0) {
+        ListItem() {
+          Column({ space: VeloxSpacing.XS }) {
+            this.buildNearbyHeader();
+            VeloxEmptyState({
+              iconName: 'devices',
+              title: this.t('lobby.empty_devices_title'),
+              subtitle: this.t('lobby.empty_devices_desc')
+            })
           }
           .width('100%')
         }
+      } else {
+        ListItemGroup({
+          header: this.buildNearbyHeader(),
+          style: ListItemGroupStyle.CARD
+        }) {
+          ForEach(this.getNearbyPreview(), (dev: VxDiscoveredDevice) => {
+            ListItem({ style: ListItemStyle.CARD }) {
+              this.buildNearbyRow(dev);
+            }
+          }, (dev: VxDiscoveredDevice) => `${dev.device_id}_${dev.online}_${dev.route_hint}`)
+        }
+        .divider({
+          strokeWidth: '1px',
+          color: VeloxColor.divider,
+          startMargin: 60,
+          endMargin: 16
+        })
       }
-      .width('100%')
-      .constraintSize({ maxWidth: 920 })
-      .padding({
-        left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-        right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-        top: VeloxSpacing.LG,
-        bottom: VeloxSpacing.XXXL
-      })
     }
     .width('100%')
     .height('100%')
-    .align(Alignment.Top)
+    .constraintSize({ maxWidth: 920 })
+    .contentStartOffset(VeloxSpacing.SM)
+    .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
+    .padding({
+      left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
+      right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL
+    })
     .scrollBar(BarState.Auto)
-    .edgeEffect(EdgeEffect.Spring)
-    .backgroundColor(this.getPalette().bgPrimary)
+    .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+    .chainAnimation(true)
+    .backgroundColor(VeloxColor.bgPrimary)
   }
 }

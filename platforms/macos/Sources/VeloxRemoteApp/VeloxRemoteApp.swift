@@ -8,6 +8,10 @@ final class VeloxAppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        VeloxEngineController.shared.refreshDiagnostics()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         !VeloxEngineController.shared.isHostRunning
     }

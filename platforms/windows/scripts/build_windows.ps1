@@ -306,10 +306,14 @@ if (Test-Path $ManifestPath) {
     Copy-Item -Path $ManifestPath -Destination $StageDir -Force
 }
 
-# Validate required staged core binaries and manifest (matches installer\VeloxRemote.iss)
+# Validate required staged core binaries, self-contained Windows App SDK runtime DLLs, and manifest
 $RequiredStaged = @("VeloxRemoteSvc.exe", "vx_ffi.dll", "vx-relay.exe", "app.manifest")
 if (-not $SkipUi) {
-    $RequiredStaged = @("VeloxRemoteUI.exe") + $RequiredStaged
+    $RequiredStaged = @(
+        "VeloxRemoteUI.exe",
+        "Microsoft.WindowsAppRuntime.dll",
+        "Microsoft.ui.xaml.dll"
+    ) + $RequiredStaged
 }
 foreach ($binName in $RequiredStaged) {
     $stagedPath = Join-Path $StageDir $binName

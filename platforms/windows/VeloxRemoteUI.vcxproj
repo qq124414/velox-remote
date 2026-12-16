@@ -19,11 +19,11 @@
     <UseWinUI>true</UseWinUI>
     <RuntimeIdentifiers>win10-x86;win10-x64;win10-arm64</RuntimeIdentifiers>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <!-- Primary deployment profile: Unpackaged WinUI 3 with explicit MddBootstrapInitialize2 in wWinMain -->
+    <!-- Primary deployment profile: Unpackaged self-contained WinUI 3 (zero external Windows App Runtime 1.6 dependency) -->
     <WindowsPackageType Condition="'$(VeloxPackaged)'!='true'">None</WindowsPackageType>
     <WindowsPackageType Condition="'$(VeloxPackaged)'=='true'">MSIX</WindowsPackageType>
     <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
-    <WindowsAppSDKSelfContained Condition="'$(VeloxSelfContained)'=='true'">true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained Condition="'$(VeloxSelfContained)'!='false'">true</WindowsAppSDKSelfContained>
     <!-- External CMake (VeloxMediaCore) & Rust (vx_ffi) artifact directories -->
     <VeloxRootDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</VeloxRootDir>
     <VeloxMediaBuildDir Condition="'$(VeloxMediaBuildDir)'==''">$(MSBuildProjectDirectory)\build\$(Platform)</VeloxMediaBuildDir>
@@ -163,6 +163,12 @@
     <Manifest>
       <AdditionalManifestFiles>$(MSBuildProjectDirectory)\app.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
     </Manifest>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(WindowsAppSDKSelfContained)'=='true'">
+    <ClCompile>
+      <PreprocessorDefinitions>VELOX_WINAPPSDK_SELF_CONTAINED=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
   </ItemDefinitionGroup>
 
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">

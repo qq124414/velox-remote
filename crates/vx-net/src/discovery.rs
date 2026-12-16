@@ -1,10 +1,13 @@
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use vx_protocol::MDNS_SERVICE_TYPE;
 use vx_state::{ConnectionKind, DeviceCapabilities, DeviceRecord, DeviceRegistry};
+
+use crate::socket::{enumerate_local_ips, ip_dial_priority, is_dialable_ip};
 
 /// Real `mdns-sd` local-network discovery and advertisement for `_velox-remote._udp.local.`.
 pub struct MdnsDiscovery {
@@ -86,16 +89,30 @@ impl MdnsDiscovery {
         props.insert("caps".to_string(), capabilities.to_string());
         props.insert("ver".to_string(), "1".to_string());
 
-        match ServiceInfo::new(
-            MDNS_SERVICE_TYPE,
-            &instance_name,
-            &host_name,
-            "",
-            port,
-            props,
-        ) {
+        let advertised_ips = enumerate_local_ips();
+        let service_res = if advertised_ips.is_empty() {
+            ServiceInfo::new(
+                MDNS_SERVICE_TYPE,
+                &instance_name,
+                &host_name,
+                "",
+                port,
+                props,
+            )
+            .map(|info| info.enable_addr_auto())
+        } else {
+            ServiceInfo::new(
+                MDNS_SERVICE_TYPE,
+                &instance_name,
+                &host_name,
+                advertised_ips.as_slice(),
+                port,
+                props,
+            )
+        };
+
+        match service_res {
             Ok(info) => {
-                let info = info.enable_addr_auto();
                 let fullname = info.get_fullname().to_string();
                 if let Err(e) = daemon.register(info) {
                     tracing::warn!("mDNS service registration failed: {e}");
@@ -155,15 +172,27 @@ fn handle_resolved(registry: &DeviceRegistry, local_device_id: &str, info: &Serv
         .and_then(|s| s.parse::<u32>().ok())
         .unwrap_or(0);
 
-    let mut addresses: Vec<String> = info
+    let mut dialable_ips: Vec<IpAddr> = info
         .get_addresses()
         .iter()
-        .map(|ip| ip.to_string())
+        .copied()
+        .filter(|ip| is_dialable_ip(*ip))
         .collect();
-    // Prefer IPv4 LAN addresses first for predictable local dialing, keeping IPv6 right after.
-    addresses.sort_by_key(|a| a.contains(':'));
+    // Prefer RFC1918 LAN IPv4 first, then other IPv4, then global IPv6, then ULA IPv6.
+    dialable_ips.sort_by(|a, b| {
+        ip_dial_priority(*a)
+            .cmp(&ip_dial_priority(*b))
+            .then_with(|| a.to_string().cmp(&b.to_string()))
+    });
+    dialable_ips.dedup();
 
-    let connection_kind = if addresses.first().is_some_and(|a| a.contains(':')) {
+    if dialable_ips.is_empty() {
+        return;
+    }
+
+    let addresses: Vec<String> = dialable_ips.iter().map(|ip| ip.to_string()).collect();
+
+    let connection_kind = if dialable_ips.first().is_some_and(|ip| ip.is_ipv6()) {
         ConnectionKind::Ipv6
     } else {
         ConnectionKind::Lan

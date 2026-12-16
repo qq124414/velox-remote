@@ -617,7 +617,9 @@ namespace winrt::VeloxRemote::implementation
         connectBtn.Click([this, dev](IInspectable const&, RoutedEventArgs const&) {
             if (dev.trusted)
             {
-                std::string target = dev.addresses.empty() ? dev.device_id : dev.addresses.front();
+                std::string target = !dev.device_id.empty()
+                    ? dev.device_id
+                    : (dev.addresses.empty() ? std::string{} : dev.addresses.front());
                 ::VeloxRemote::VeloxAppState::Instance().ConnectToPeerAsync(target, "", dev.name);
             }
             else
@@ -735,7 +737,9 @@ namespace winrt::VeloxRemote::implementation
         if (result == ContentDialogResult::Primary)
         {
             std::string pin = StripWhitespace(::VeloxRemote::HstringToUtf8(pinBox.Text()));
-            std::string target = dev.addresses.empty() ? dev.device_id : dev.addresses.front();
+            std::string target = !dev.device_id.empty()
+                ? dev.device_id
+                : (dev.addresses.empty() ? std::string{} : dev.addresses.front());
             ::VeloxRemote::VeloxAppState::Instance().ConnectToPeerAsync(target, pin, dev.name);
             lifetime->UpdateConnectButtonVisual();
         }

@@ -441,11 +441,54 @@ impl ConnectPlan {
     }
 }
 
+fn map_connection_err(err: quinn::ConnectionError) -> NetError {
+    if let quinn::ConnectionError::ApplicationClosed(ref close) = err {
+        let reason = String::from_utf8_lossy(&close.reason).trim().to_string();
+        if close.error_code == 3u32.into() {
+            let detail = if reason.is_empty() || reason == "auth failed" {
+                "Invalid 6-digit verification PIN".to_string()
+            } else {
+                reason
+            };
+            return NetError::AuthFailed(detail);
+        }
+        if close.error_code == 2u32.into() {
+            let detail = if reason.is_empty() {
+                "Incompatible protocol version — please update both host and client".to_string()
+            } else {
+                reason
+            };
+            return NetError::AuthFailed(detail);
+        }
+        if close.error_code == 0u32.into() && reason.is_empty() {
+            return NetError::Connection(
+                "peer closed connection during handshake (ensure host and client are running the same version)"
+                    .into(),
+            );
+        }
+    }
+    NetError::Connection(err.to_string())
+}
+
+fn map_write_err(err: quinn::WriteError) -> NetError {
+    match err {
+        quinn::WriteError::ConnectionLost(conn_err) => map_connection_err(conn_err),
+        other => NetError::Connection(other.to_string()),
+    }
+}
+
+fn map_read_exact_err(err: quinn::ReadExactError) -> NetError {
+    match err {
+        quinn::ReadExactError::ReadError(quinn::ReadError::ConnectionLost(conn_err)) => {
+            map_connection_err(conn_err)
+        }
+        other => NetError::Connection(other.to_string()),
+    }
+}
+
 async fn write_control_msg(send: &mut quinn::SendStream, msg: &ControlMessage) -> Result<()> {
     let framed = encode_control(msg)?;
-    send.write_all(&framed)
-        .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+    send.write_all(&framed).await.map_err(map_write_err)?;
     Ok(())
 }
 
@@ -453,7 +496,7 @@ async fn read_control_msg(recv: &mut quinn::RecvStream) -> Result<ControlMessage
     let mut len_buf = [0u8; 4];
     recv.read_exact(&mut len_buf)
         .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+        .map_err(map_read_exact_err)?;
     let len = u32::from_be_bytes(len_buf) as usize;
     if len > MAX_CONTROL_MESSAGE_BYTES {
         return Err(NetError::Protocol(
@@ -466,7 +509,7 @@ async fn read_control_msg(recv: &mut quinn::RecvStream) -> Result<ControlMessage
     let mut payload = vec![0u8; len];
     recv.read_exact(&mut payload)
         .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+        .map_err(map_read_exact_err)?;
     Ok(decode_control(&payload)?)
 }
 
@@ -1188,26 +1231,31 @@ async fn handle_incoming_peer(
     callbacks: Arc<HostCallbacks>,
     input_owners: Arc<SharedInputState>,
 ) -> Result<()> {
-    let conn = incoming
-        .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+    let conn = incoming.await.map_err(map_connection_err)?;
 
-    let (mut ctrl_send, mut ctrl_recv) = conn
-        .accept_bi()
-        .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+    let (mut ctrl_send, mut ctrl_recv) = conn.accept_bi().await.map_err(map_connection_err)?;
 
     let mut kind_byte = [0u8; 1];
     ctrl_recv
         .read_exact(&mut kind_byte)
         .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+        .map_err(map_read_exact_err)?;
     if StreamKind::try_from(kind_byte[0])? != StreamKind::Control {
         conn.close(1u32.into(), b"expected control stream");
         return Err(NetError::Connection("first stream was not control".into()));
     }
 
-    let hello = read_control_msg(&mut ctrl_recv).await?;
+    let hello = match read_control_msg(&mut ctrl_recv).await {
+        Ok(msg) => msg,
+        Err(NetError::Protocol(err)) => {
+            conn.close(
+                2u32.into(),
+                b"incompatible protocol version; update both host and client",
+            );
+            return Err(NetError::Protocol(err));
+        }
+        Err(err) => return Err(err),
+    };
     let ControlMessage::Hello {
         protocol_version,
         client_device_id,
@@ -1279,7 +1327,8 @@ async fn handle_incoming_peer(
         )
         .await;
         let _ = ctrl_send.finish();
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        // Give the client time to read HelloAck and close cleanly before sending CONNECTION_CLOSE(3).
+        let _ = tokio::time::timeout(Duration::from_millis(250), conn.closed()).await;
         conn.close(3u32.into(), b"auth failed");
         return Err(NetError::AuthFailed(reason));
     }
@@ -1994,14 +2043,12 @@ impl QuicClient {
             ));
         };
 
-        let (mut ctrl_send, mut ctrl_recv) = conn
-            .open_bi()
-            .await
-            .map_err(|e| NetError::Connection(e.to_string()))?;
+        let (mut ctrl_send, mut ctrl_recv) =
+            conn.open_bi().await.map_err(map_connection_err)?;
         ctrl_send
             .write_all(&[StreamKind::Control as u8])
             .await
-            .map_err(|e| NetError::Connection(e.to_string()))?;
+            .map_err(map_write_err)?;
 
         // Look up persisted trust token strictly by 9-digit host Device ID!
         let trust_token = plan
@@ -2939,13 +2986,10 @@ async fn send_path_on_connection(
     local_path: &Path,
     save_dir_hint: Option<&str>,
 ) -> Result<()> {
-    let (mut send, mut recv) = conn
-        .open_bi()
-        .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+    let (mut send, mut recv) = conn.open_bi().await.map_err(map_connection_err)?;
     send.write_all(&[StreamKind::FileTransfer as u8])
         .await
-        .map_err(|e| NetError::Connection(e.to_string()))?;
+        .map_err(map_write_err)?;
 
     let st_prog = Arc::clone(state);
     let tr_prog = Arc::clone(transfers);

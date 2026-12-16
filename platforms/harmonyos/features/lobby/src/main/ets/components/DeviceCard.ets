@@ -1,17 +1,13 @@
 import { pasteboard } from '@kit.BasicServicesKit';
-import { promptAction } from '@kit.ArkUI';
 import {
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  APP_STORAGE_THEME_MODE,
   formatDeviceIdGrouped,
   normalizeDigits,
   OnlinePulseDot,
-  resolveVeloxPalette,
   VeloxBadgeTone,
   VeloxCircleIconButton,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxIcon,
   VeloxLanguageMode,
   VeloxMotion,
@@ -19,21 +15,17 @@ import {
   VeloxRadius,
   VeloxSpacing,
   VeloxStatusBadge,
-  VeloxThemeMode,
   VeloxTypography,
   VXL
 } from '@velox/design_system';
 import { veloxCore, VxDiscoveredDevice, VxStatus } from '@velox/core_napi';
 
 /**
- * Clean Sand Device Card (docs/DESIGN_SYSTEM.md §4.3 & §7.3 A).
- * Card face stays minimal (max 1 soft StatusBadge, plain 4K · 120Hz hint);
- * trailing overflow menu houses Wake-on-LAN (sendWol), Trust/Revoke, Files, Copy ID, and Remove.
+ * Native HarmonyOS Device Card with 20vp system radius, adaptive colors,
+ * spring PIN prompt transition, native Menu, ClickEffect, and HoverEffect.
  */
 @Component
 export struct DeviceCard {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
 
@@ -68,12 +60,19 @@ export struct DeviceCard {
   @State private showPinPrompt: boolean = false;
   @State private pinDraft: string = '';
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1500): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private hasMacAddress(): boolean {
@@ -125,24 +124,24 @@ export struct DeviceCard {
         normalizeDigits(this.device.device_id)
       );
       pasteboard.getSystemPasteboard().setDataSync(data);
-      promptAction.showToast({ message: this.t('lobby.copied_id'), duration: 1500 });
+      this.showToast(this.t('lobby.copied_id'), 1500);
     } catch (_err) {
-      promptAction.showToast({ message: this.t('lobby.copy_failed'), duration: 1500 });
+      this.showToast(this.t('lobby.copy_failed'), 1500);
     }
   }
 
   private handleWakeDevice(): void {
     if (!this.hasMacAddress() || !this.device.mac_addrs) {
-      promptAction.showToast({ message: this.t('device.menu.wolNoMac'), duration: 1800 });
+      this.showToast(this.t('device.menu.wolNoMac'), 1800);
       return;
     }
     const primaryMac: string = this.device.mac_addrs[0];
     const status: number = veloxCore.sendWol(primaryMac, '', this.device.device_id);
     if (status === VxStatus.OK) {
-      promptAction.showToast({ message: this.t('device.menu.wolSent'), duration: 1600 });
+      this.showToast(this.t('device.menu.wolSent'), 1600);
     } else {
       const err: string = veloxCore.getLastError();
-      promptAction.showToast({ message: err.length > 0 ? err : this.t('lobby.connect_failed'), duration: 1800 });
+      this.showToast(err.length > 0 ? err : this.t('lobby.connect_failed'), 1800);
     }
   }
 
@@ -151,7 +150,7 @@ export struct DeviceCard {
       this.onConnectDevice(this.device, '');
       return;
     }
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.showPinPrompt = !this.showPinPrompt;
     });
   }
@@ -178,39 +177,39 @@ export struct DeviceCard {
           this.copyPeerId();
         })
       MenuItem({ content: this.t('device.menu.remove') })
-        .contentFontColor(this.getPalette().danger)
+        .contentFontColor(VeloxColor.danger)
         .onClick(() => {
           if (this.device.trusted) {
             veloxCore.trustDevice(this.device.device_id, false);
           }
           this.onRemoveDevice(this.device.device_id);
-          promptAction.showToast({ message: this.t('device.menu.removed'), duration: 1400 });
+          this.showToast(this.t('device.menu.removed'), 1400);
         })
     }
   }
 
   build() {
     Column({ space: VeloxSpacing.MD }) {
-      // Top Row: 36vp OS icon + Hostname + Online dot + max 1 soft StatusBadge
       Row({ space: VeloxSpacing.MD }) {
         Stack({ alignContent: Alignment.Center }) {
           VeloxIcon({
             name: 'matebook',
-            iconSize: 18,
-            iconColor: this.getPalette().textPrimary
+            iconSize: 20,
+            iconColor: VeloxColor.iconPrimary
           })
         }
-        .width(36)
-        .height(36)
-        .borderRadius(10)
-        .backgroundColor(this.getPalette().inputBg)
+        .width(40)
+        .height(40)
+        .borderRadius(VeloxRadius.SM)
+        .backgroundColor(VeloxColor.inputBg)
+        .clip(true)
 
         Column({ space: 2 }) {
           Row({ space: 6 }) {
             Text(this.device.name.length > 0 ? this.device.name : this.t('lobby.device_default_name'))
               .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.getPalette().textPrimary)
+              .fontColor(VeloxColor.textPrimary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -223,12 +222,12 @@ export struct DeviceCard {
           Row({ space: VeloxSpacing.SM }) {
             Text(formatDeviceIdGrouped(this.device.device_id))
               .fontSize(13)
-              .fontColor(this.getPalette().textSecondary)
+              .fontColor(VeloxColor.textSecondary)
               .fontFeature(VeloxTypography.TABULAR_NUMS)
 
             Text(this.getSubtleCapabilitySummary())
               .fontSize(12)
-              .fontColor(this.getPalette().textTertiary)
+              .fontColor(VeloxColor.textTertiary)
               .fontFeature(VeloxTypography.TABULAR_NUMS)
           }
         }
@@ -249,13 +248,15 @@ export struct DeviceCard {
           TextInput({ placeholder: this.t('lobby.pin_placeholder'), text: this.pinDraft })
             .type(InputType.Number)
             .maxLength(6)
-            .height(36)
+            .height(38)
             .layoutWeight(1)
-            .fontSize(13)
-            .fontColor(this.getPalette().textPrimary)
-            .placeholderColor(this.getPalette().textTertiary)
-            .backgroundColor(this.getPalette().inputBg)
-            .borderRadius(10)
+            .fontSize(13.5)
+            .fontColor(VeloxColor.textPrimary)
+            .placeholderColor(VeloxColor.textTertiary)
+            .caretColor(VeloxColor.blueAccent)
+            .backgroundColor(VeloxColor.inputBg)
+            .borderRadius(VeloxRadius.INPUT)
+            .cancelButton({ style: CancelButtonStyle.INPUT })
             .fontFeature(VeloxTypography.TABULAR_NUMS)
             .onChange((val: string) => {
               this.pinDraft = normalizeDigits(val).slice(0, 6);
@@ -264,13 +265,19 @@ export struct DeviceCard {
               if (this.pinDraft.length === 6) {
                 this.onConnectDevice(this.device, this.pinDraft);
                 this.showPinPrompt = false;
+              } else {
+                this.showToast(this.t('lobby.pin_invalid'), 1600);
               }
             })
 
           VeloxPrimaryCapsuleButton({
             label: this.t('lobby.device_connect'),
-            buttonHeight: 36,
+            buttonHeight: 38,
             onTap: () => {
+              if (this.pinDraft.length !== 6) {
+                this.showToast(this.t('lobby.pin_invalid'), 1600);
+                return;
+              }
               this.onConnectDevice(this.device, this.pinDraft);
               this.showPinPrompt = false;
             }
@@ -280,13 +287,12 @@ export struct DeviceCard {
         .transition(VeloxMotion.expandRevealTransition())
       }
 
-      // Bottom Row: Compact PrimaryCapsuleButton + 2 CircleIconButtons (Files, More)
       Row({ space: VeloxSpacing.SM }) {
         Column() {
           VeloxPrimaryCapsuleButton({
             label: this.t('lobby.device_connect'),
             fullWidth: true,
-            buttonHeight: 36,
+            buttonHeight: 38,
             buttonEnabled: this.device.online,
             onTap: () => {
               this.handleConnectTap();
@@ -297,25 +303,25 @@ export struct DeviceCard {
 
         VeloxCircleIconButton({
           iconName: 'folder',
-          buttonSize: 36,
+          buttonSize: 38,
           iconSize: 16,
           onTap: () => {
             this.onOpenFiles(this.device);
           }
         })
 
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
+        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
           VeloxIcon({
             name: 'more',
             iconSize: 16,
-            iconColor: this.getPalette().textPrimary
+            iconColor: VeloxColor.iconPrimary
           })
         }
-        .width(36)
-        .height(36)
-        .backgroundColor(this.getPalette().cardBg)
-        .border({ width: 0.8, color: this.getPalette().cardBorder, radius: VeloxRadius.PILL })
+        .width(38)
+        .height(38)
+        .backgroundColor(VeloxColor.inputBg)
         .clickEffect(VeloxMotion.tactileLight())
+        .hoverEffect(HoverEffect.Highlight)
         .bindMenu(this.buildMoreMenu())
       }
       .width('100%')
@@ -324,12 +330,10 @@ export struct DeviceCard {
     .width('100%')
     .padding(VeloxSpacing.LG)
     .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(this.getPalette().cardBg)
-    .border({
-      width: 0.8,
-      color: this.getPalette().cardBorder,
-      radius: VeloxRadius.CARD
-    })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
+    .transition(VeloxMotion.inlineCardTransition())
     .clickEffect(VeloxMotion.tactileLight())
+    .hoverEffect(HoverEffect.Highlight)
   }
 }

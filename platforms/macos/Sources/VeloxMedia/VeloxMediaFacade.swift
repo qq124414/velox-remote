@@ -95,6 +95,14 @@ public struct VeloxMediaDiagnostics: Sendable, Equatable {
         )
     }
 
+    public static func currentPermissions() -> (screenRecording: Bool, accessibility: Bool, microphone: Bool) {
+        (
+            screenRecording: ScreenCaptureEngine.hasScreenRecordingPermission,
+            accessibility: HostInputInjector.isAccessibilityTrusted(prompt: false),
+            microphone: OpusAudioEngine.isMicrophoneAuthorized
+        )
+    }
+
     @discardableResult
     public static func requestScreenRecordingPermission() -> Bool {
         ScreenCaptureEngine.requestScreenRecordingPermission()

@@ -386,6 +386,13 @@ final class VeloxEngineController {
                 if tick % 2 == 0 {
                     self.checkLocalClipboardForAutoSync()
                 }
+                if tick % 8 == 0 && (
+                    !self.diagnostics.accessibilityGranted
+                        || !self.diagnostics.screenRecordingGranted
+                        || !self.diagnostics.microphoneAuthorized
+                ) {
+                    self.refreshPermissionDiagnostics()
+                }
                 tick &+= 1
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
@@ -1425,6 +1432,14 @@ final class VeloxEngineController {
         diagnostics = VeloxDiagnosticsProbe.runLiveDiagnostics()
     }
 
+    func refreshPermissionDiagnostics() {
+        var updated = diagnostics
+        VeloxDiagnosticsProbe.refreshPermissionFlags(into: &updated)
+        if updated != diagnostics {
+            diagnostics = updated
+        }
+    }
+
     func openScreenRecordingSettings() {
         VeloxDiagnosticsProbe.openScreenRecordingPreferences()
     }
@@ -1434,8 +1449,12 @@ final class VeloxEngineController {
     }
 
     func requestAccessibilityPrompt() {
-        _ = VeloxDiagnosticsProbe.promptAccessibilityTrust()
-        refreshDiagnostics()
+        // Trigger system TCC registration prompt first, then navigate straight to Privacy & Security -> Accessibility.
+        let trusted = VeloxDiagnosticsProbe.promptAccessibilityTrust()
+        refreshPermissionDiagnostics()
+        if !trusted {
+            VeloxDiagnosticsProbe.openAccessibilityPreferences()
+        }
     }
 
     func requestMicrophonePermission() {

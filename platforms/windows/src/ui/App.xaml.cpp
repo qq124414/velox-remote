@@ -7,7 +7,9 @@
 
 #include "service/VeloxService.h"
 
+#if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)
 #include <appmodel.h>
+#endif
 #include <shellapi.h>
 
 using namespace winrt;
@@ -15,12 +17,14 @@ using namespace winrt::Microsoft::UI::Xaml;
 
 namespace
 {
+#if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)
     bool IsPackagedProcess() noexcept
     {
         UINT32 length = 0;
         LONG const rc = GetCurrentPackageFullName(&length, nullptr);
         return rc != APPMODEL_ERROR_NO_PACKAGE;
     }
+#endif
 
     bool IsServiceCommandLine(int argc, wchar_t* argv[]) noexcept
     {
@@ -38,8 +42,9 @@ namespace
 }
 
 /// Primary unpackaged Windows App SDK (WinUI 3) entry point.
-/// Dispatches Session 0 service flags directly to `VeloxService::RunCommandLine`,
-/// and otherwise invokes `MddBootstrapInitialize2` before launching the WinUI 3 XAML runtime.
+/// Dispatches Session 0 service flags directly to `VeloxService::RunCommandLine`.
+/// Self-contained builds ship the Windows App Runtime side-by-side (UndockedRegFreeWinRT)
+/// and skip `MddBootstrapInitialize2` so newer/older system runtimes never block launch.
 int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, PWSTR /*pCmdLine*/, int /*nCmdShow*/)
 {
     int argc = 0;
@@ -51,6 +56,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, PWSTR 
 
     winrt::init_apartment(winrt::apartment_type::single_threaded);
 
+#if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)
     bool bootstrapInitialized = false;
     if (!IsPackagedProcess())
     {
@@ -69,7 +75,7 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, PWSTR 
         {
             MessageBoxW(
                 nullptr,
-                L"Velox Remote requires Windows App Runtime 1.6 or later.\n"
+                L"Velox Remote requires Windows App Runtime 1.6.\n"
                 L"Please install the Microsoft Windows App SDK 1.6 Redistributable and relaunch.",
                 L"Velox Remote — Windows App Runtime Missing",
                 MB_OK | MB_ICONERROR);
@@ -77,13 +83,16 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, PWSTR 
         }
         bootstrapInitialized = true;
     }
+#endif
 
     auto cleanupBootstrap = wil::scope_exit([&]() {
         ::VeloxRemote::VeloxAppState::Instance().Shutdown();
+#if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)
         if (bootstrapInitialized)
         {
             MddBootstrapShutdown();
         }
+#endif
     });
 
     Application::Start([](auto&&) {

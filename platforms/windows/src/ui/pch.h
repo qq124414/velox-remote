@@ -40,9 +40,12 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-// Windows App SDK Bootstrapper (unpackaged WinUI 3 primary deployment)
+// Windows App SDK Bootstrapper (only used for framework-dependent unpackaged builds;
+// self-contained builds initialize via UndockedRegFreeWinRT and must not call MddBootstrap)
 #include <WindowsAppSDK-VersionInfo.h>
+#if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)
 #include <MddBootstrap.h>
+#endif
 
 // C++/WinRT & WinUI 3 Projections
 #include <winrt/Windows.Foundation.h>

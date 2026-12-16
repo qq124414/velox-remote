@@ -52,7 +52,8 @@ pub use mux_socket::{is_relay_virtual_addr, RelayMuxSocket};
 pub use pacer::{FramePacer, PacerConfig};
 pub use relay::{RelayClient, RelaySessionClient};
 pub use socket::{
-    bind_dual_stack_udp, classify_peer_addr, enumerate_local_ips, TARGET_SOCKET_BUF_BYTES,
+    bind_dual_stack_udp, classify_peer_addr, enumerate_local_ips, ip_dial_priority, is_dialable_ip,
+    TARGET_SOCKET_BUF_BYTES,
 };
 pub use stun::{
     build_binding_request, build_binding_success_response, discover_external_endpoint,

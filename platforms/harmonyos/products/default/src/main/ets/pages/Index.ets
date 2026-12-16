@@ -380,22 +380,26 @@ struct Index {
 
   @Builder
   private buildNavStatusPill() {
-    Row({ space: 6 }) {
-      OnlinePulseDot({ online: this.hostReady, dotSize: 7 })
-      Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
-        .fontSize(12)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.hostReady ? VeloxColor.success : VeloxColor.textSecondary)
-        .maxLines(1)
+    Row() {
+      Row({ space: 6 }) {
+        OnlinePulseDot({ online: this.hostReady, dotSize: 7 })
+        Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.hostReady ? VeloxColor.success : VeloxColor.textSecondary)
+          .maxLines(1)
+      }
+      .height(30)
+      .padding({ left: 10, right: 12 })
+      .borderRadius(VeloxRadius.PILL)
+      .backgroundColor(this.hostReady ? VeloxColor.successSoft : VeloxColor.inputBg)
+      .clip(true)
+      .alignItems(VerticalAlign.Center)
+      .animation({ curve: VeloxMotion.SNAPPY })
     }
-    .height(30)
-    .padding({ left: 10, right: 12 })
-    .margin({ right: VeloxSpacing.LG })
-    .borderRadius(VeloxRadius.PILL)
-    .backgroundColor(this.hostReady ? VeloxColor.successSoft : VeloxColor.inputBg)
-    .clip(true)
+    .height(56)
+    .padding({ right: VeloxSpacing.LG })
     .alignItems(VerticalAlign.Center)
-    .animation({ curve: VeloxMotion.SNAPPY })
   }
 
   @Builder
@@ -542,34 +546,40 @@ struct Index {
 
   @Builder
   private buildPhoneTabNavigation(tabIndex: number) {
-    Navigation() {
-      Column() {
-        if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
-          Column() {
-            this.buildReturnToStreamBanner();
-          }
-          .width('100%')
-          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: VeloxSpacing.XS, bottom: VeloxSpacing.XS })
-        }
+    Column() {
+      Navigation() {
         Column() {
-          this.buildFeatureContent(tabIndex);
+          if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
+            Column() {
+              this.buildReturnToStreamBanner();
+            }
+            .width('100%')
+            .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: VeloxSpacing.XS, bottom: VeloxSpacing.XS })
+          }
+          Column() {
+            this.buildFeatureContent(tabIndex);
+          }
+          .layoutWeight(1)
+          .width('100%')
         }
-        .layoutWeight(1)
         .width('100%')
+        .height('100%')
       }
+      .title(this.t(NAV_TABS[tabIndex].labelKey), {
+        barStyle: BarStyle.STANDARD,
+        backgroundBlurStyle: BlurStyle.COMPONENT_THICK
+      })
+      .titleMode(NavigationTitleMode.Free)
+      .hideBackButton(true)
+      .menus(this.buildNavStatusPill())
+      .mode(NavigationMode.Stack)
       .width('100%')
-      .height('100%')
+      .layoutWeight(1)
+      .backgroundColor(VeloxColor.bgPrimary)
     }
-    .title(this.t(NAV_TABS[tabIndex].labelKey), {
-      barStyle: BarStyle.SAFE_AREA_PADDING,
-      backgroundBlurStyle: BlurStyle.COMPONENT_THICK
-    })
-    .titleMode(NavigationTitleMode.Free)
-    .hideBackButton(true)
-    .menus(this.buildNavStatusPill())
-    .mode(NavigationMode.Stack)
     .width('100%')
     .height('100%')
+    .padding({ top: this.topAvoidVp })
     .backgroundColor(VeloxColor.bgPrimary)
   }
 
@@ -598,7 +608,8 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .barOverlap(true)
+    .padding({ bottom: this.bottomAvoidVp })
+    .barOverlap(false)
     .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
     .animationMode(AnimationMode.CONTENT_FIRST)
     .animationDuration(260)
@@ -696,35 +707,42 @@ struct Index {
       })
       .backgroundColor(VeloxColor.bgSidebar)
 
-      // Main Workspace wrapped in official Navigation
-      Navigation(this.navPathStack) {
-        Column() {
-          if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
-            Column() {
-              this.buildReturnToStreamBanner();
-            }
-            .width('100%')
-            .padding({ left: VeloxSpacing.XXL, right: VeloxSpacing.XXL, top: VeloxSpacing.SM })
-          }
+      // Main Workspace wrapped in official Navigation with top/bottom safe-area avoidance
+      Column() {
+        Navigation(this.navPathStack) {
           Column() {
-            this.buildFeatureContent(this.selectedTab);
+            if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
+              Column() {
+                this.buildReturnToStreamBanner();
+              }
+              .width('100%')
+              .padding({ left: VeloxSpacing.XXL, right: VeloxSpacing.XXL, top: VeloxSpacing.SM })
+            }
+            Column() {
+              this.buildFeatureContent(this.selectedTab);
+            }
+            .layoutWeight(1)
+            .width('100%')
+            .transition(TransitionEffect.OPACITY.animation({ curve: VeloxMotion.SNAPPY }))
           }
-          .layoutWeight(1)
           .width('100%')
-          .transition(TransitionEffect.OPACITY.animation({ curve: VeloxMotion.SNAPPY }))
+          .height('100%')
         }
+        .title(this.t(NAV_TABS[this.selectedTab].labelKey), {
+          barStyle: BarStyle.STANDARD,
+          backgroundBlurStyle: BlurStyle.COMPONENT_THICK
+        })
+        .titleMode(NavigationTitleMode.Mini)
+        .hideBackButton(true)
+        .menus(this.buildNavStatusPill())
+        .mode(NavigationMode.Stack)
         .width('100%')
-        .height('100%')
+        .layoutWeight(1)
+        .backgroundColor(VeloxColor.bgPrimary)
       }
-      .title(this.t(NAV_TABS[this.selectedTab].labelKey), {
-        barStyle: BarStyle.SAFE_AREA_PADDING,
-        backgroundBlurStyle: BlurStyle.COMPONENT_THICK
-      })
-      .titleMode(NavigationTitleMode.Mini)
-      .hideBackButton(true)
-      .mode(NavigationMode.Stack)
       .width('100%')
       .height('100%')
+      .padding({ top: this.topAvoidVp, bottom: this.bottomAvoidVp })
       .backgroundColor(VeloxColor.bgPrimary)
     }
     .showControlButton(false)

@@ -542,8 +542,8 @@ export struct FileTransferView {
                 })
               }
               .width('100%')
-              .height(50)
-              .padding({ left: 6, right: 4 })
+              .constraintSize({ minHeight: 52 })
+              .padding({ left: 6, right: 4, top: 8, bottom: 8 })
               .borderRadius(VeloxRadius.SM)
               .alignItems(VerticalAlign.Center)
               .clickEffect(VeloxMotion.tactileLight())
@@ -650,8 +650,8 @@ export struct FileTransferView {
                   })
                 }
                 .width('100%')
-                .height(50)
-                .padding({ left: 6, right: 4 })
+                .constraintSize({ minHeight: 52 })
+                .padding({ left: 6, right: 4, top: 8, bottom: 8 })
                 .borderRadius(VeloxRadius.SM)
                 .alignItems(VerticalAlign.Center)
                 .clickEffect(VeloxMotion.tactileLight())
@@ -753,7 +753,7 @@ export struct FileTransferView {
         List({ space: VeloxSpacing.SM }) {
           ListItemGroup({ style: ListItemGroupStyle.CARD }) {
             ForEach(this.liveTransfers, (rec: VxTransferRecord) => {
-              ListItem({ style: ListItemStyle.CARD }) {
+              ListItem() {
                 this.buildTransferQueueRow(rec);
               }
             }, (rec: VxTransferRecord) => `${rec.transfer_id}_${rec.state}_${Math.round(rec.progress * 100)}`)
@@ -858,10 +858,13 @@ export struct FileTransferView {
               tone: this.isConnected() ? 'success' : 'neutral',
               showDot: this.isConnected()
             })
+              .flexShrink(0)
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 1120 })
 
         if (this.currentBreakpoint === 'lg') {
           ListItem() {
@@ -879,6 +882,8 @@ export struct FileTransferView {
             .width('100%')
             .alignItems(VerticalAlign.Top)
           }
+          .width('100%')
+          .constraintSize({ maxWidth: 1120 })
         } else {
           ListItem() {
             if (this.activePane === 'local') {
@@ -887,17 +892,21 @@ export struct FileTransferView {
               this.buildRemotePane();
             }
           }
+          .width('100%')
+          .constraintSize({ maxWidth: 1120 })
         }
 
         ListItem() {
           this.buildTransferQueueBar();
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 1120 })
       }
       .width('100%')
       .height('100%')
-      .constraintSize({ maxWidth: 1120 })
+      .alignListItem(ListItemAlign.Center)
       .contentStartOffset(VeloxSpacing.SM)
-      .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
+      .contentEndOffset(VeloxSpacing.XXL)
       .padding({
         left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
         right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL

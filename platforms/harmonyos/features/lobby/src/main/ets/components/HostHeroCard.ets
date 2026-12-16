@@ -134,6 +134,9 @@ export struct HostHeroCard {
       Row({ space: VeloxSpacing.MD }) {
         Text(formatDeviceIdGrouped(this.identity.deviceId))
           .fontSize(this.currentBreakpoint === 'sm' ? 24 : VeloxTypography.DISPLAY_DEVICE_ID_SIZE)
+          .minFontSize(18)
+          .maxFontSize(this.currentBreakpoint === 'sm' ? 24 : VeloxTypography.DISPLAY_DEVICE_ID_SIZE)
+          .maxLines(1)
           .fontWeight(FontWeight.Bold)
           .lineHeight(VeloxTypography.DISPLAY_DEVICE_ID_LINE_HEIGHT)
           .letterSpacing(VeloxTypography.DISPLAY_DEVICE_ID_LETTER_SPACING)
@@ -170,6 +173,9 @@ export struct HostHeroCard {
       Row({ space: VeloxSpacing.SM }) {
         Text(formatPinGrouped(this.identity.verifyPin, this.pinMasked))
           .fontSize(VeloxTypography.DISPLAY_PIN_SIZE)
+          .minFontSize(16)
+          .maxFontSize(VeloxTypography.DISPLAY_PIN_SIZE)
+          .maxLines(1)
           .fontWeight(FontWeight.Medium)
           .lineHeight(VeloxTypography.DISPLAY_PIN_LINE_HEIGHT)
           .letterSpacing(VeloxTypography.DISPLAY_PIN_LETTER_SPACING)

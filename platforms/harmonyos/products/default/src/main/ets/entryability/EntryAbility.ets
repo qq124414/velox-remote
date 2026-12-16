@@ -117,12 +117,42 @@ export class EntryWindowController {
         this.updateSystemBarContrast(true);
       } else {
         this.updateSystemBarContrast(this.effectiveDark);
+        this.refreshAvoidAreas();
       }
     } catch (err) {
       hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'setStreamingImmersive failed: %{public}s', JSON.stringify(err));
     }
     if (!active) {
       this.stopBackgroundRunningIfIdle();
+    }
+  }
+
+  public refreshAvoidAreas(): void {
+    if (!this.mainWindow) {
+      return;
+    }
+    try {
+      const disp: display.Display = display.getDefaultDisplaySync();
+      const density: number = disp.densityPixels > 0 ? disp.densityPixels : 3.0;
+      const sysArea: window.AvoidArea = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      const cutoutArea: window.AvoidArea = this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+      const navArea: window.AvoidArea =
+        this.mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      const topPx: number = Math.max(sysArea.topRect.height, cutoutArea.topRect.height);
+      const bottomPx: number = navArea.bottomRect.height;
+      let topVp: number = Math.ceil(topPx / density);
+      let bottomVp: number = Math.ceil(bottomPx / density);
+      try {
+        const uiCtx = this.mainWindow.getUIContext();
+        topVp = Math.ceil(uiCtx.px2vp(topPx));
+        bottomVp = Math.ceil(uiCtx.px2vp(bottomPx));
+      } catch (_uiErr) {
+        // Fallback to display density before UIContext is ready
+      }
+      AppStorage.setOrCreate<number>(APP_STORAGE_TOP_AVOID_VP, topVp);
+      AppStorage.setOrCreate<number>(APP_STORAGE_BOTTOM_AVOID_VP, bottomVp);
+    } catch (_err) {
+      // Keep last known avoid areas
     }
   }
 
@@ -219,18 +249,8 @@ export default class EntryAbility extends UIAbility {
     }
   }
 
-  private updateAvoidAreas(mainWindow: window.Window): void {
-    try {
-      const disp: display.Display = display.getDefaultDisplaySync();
-      const density: number = disp.densityPixels > 0 ? disp.densityPixels : 3.0;
-      const sysArea: window.AvoidArea = mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      const navArea: window.AvoidArea = mainWindow.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-      AppStorage.setOrCreate<number>(APP_STORAGE_TOP_AVOID_VP, Math.round(sysArea.topRect.height / density));
-      AppStorage.setOrCreate<number>(APP_STORAGE_BOTTOM_AVOID_VP, Math.round(navArea.bottomRect.height / density));
-    } catch (_err) {
-      AppStorage.setOrCreate<number>(APP_STORAGE_TOP_AVOID_VP, 0);
-      AppStorage.setOrCreate<number>(APP_STORAGE_BOTTOM_AVOID_VP, 0);
-    }
+  private updateAvoidAreas(_mainWindow: window.Window): void {
+    entryWindowController.refreshAvoidAreas();
   }
 
   onCreate(_want: Want, _launchParam: AbilityConstant.LaunchParam): void {
@@ -309,6 +329,8 @@ export default class EntryAbility extends UIAbility {
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(HILOG_DOMAIN, HILOG_TAG, 'Failed to load pages/Index: %{public}s', JSON.stringify(err));
+      } else {
+        entryWindowController.refreshAvoidAreas();
       }
     });
   }

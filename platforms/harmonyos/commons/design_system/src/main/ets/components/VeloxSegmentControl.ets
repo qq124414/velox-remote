@@ -71,8 +71,8 @@ export struct VeloxSegmentControl {
     const buttons: ItemRestriction<SegmentButtonTextItem> = this.buildButtonTuple(safe);
     this.tabOptions = SegmentButtonOptions.tab({
       buttons: buttons,
-      fontSize: this.compact ? 12 : 13.5,
-      selectedFontSize: this.compact ? 12 : 13.5,
+      fontSize: this.compact ? 12 : 14,
+      selectedFontSize: this.compact ? 12 : 14,
       fontWeight: FontWeight.Regular,
       selectedFontWeight: FontWeight.Medium,
       fontColor: VeloxColor.textSecondary,
@@ -80,7 +80,7 @@ export struct VeloxSegmentControl {
       backgroundColor: this.glass ? VeloxColor.glassFloating : VeloxColor.inputBg,
       selectedBackgroundColor: this.glass ? VeloxColor.glassChip : VeloxColor.bgElevated,
       backgroundBlurStyle: this.glass ? BlurStyle.COMPONENT_ULTRA_THIN : BlurStyle.NONE,
-      buttonPadding: this.compact ? { top: 4, bottom: 4, left: 6, right: 6 } : { top: 6, bottom: 6, left: 8, right: 8 },
+      buttonPadding: this.compact ? { top: 4, bottom: 4, left: 6, right: 6 } : { top: 8, bottom: 8, left: 10, right: 10 },
       borderRadiusMode: BorderRadiusMode.DEFAULT
     });
 
@@ -104,6 +104,7 @@ export struct VeloxSegmentControl {
           }
         }
       })
+        .width('100%')
     }
   }
 }

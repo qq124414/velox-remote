@@ -117,10 +117,13 @@ export struct DevicesView {
               this.onRefreshDevices();
             }
           })
+            .flexShrink(0)
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 960 })
 
       if (this.getFilteredDevices().length === 0) {
         ListItem() {
@@ -135,6 +138,8 @@ export struct DevicesView {
             }
           })
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
       } else {
         ListItem() {
           GridRow({
@@ -171,13 +176,15 @@ export struct DevicesView {
           }
           .width('100%')
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
       }
     }
     .width('100%')
     .height('100%')
-    .constraintSize({ maxWidth: 920 })
+    .alignListItem(ListItemAlign.Center)
     .contentStartOffset(VeloxSpacing.SM)
-    .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
+    .contentEndOffset(VeloxSpacing.XXL)
     .padding({
       left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
       right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL

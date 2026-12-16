@@ -277,6 +277,7 @@ export struct SettingsView {
     SubHeader({
       secondaryTitle: title
     })
+      .width('100%')
   }
 
   @Builder
@@ -314,38 +315,95 @@ export struct SettingsView {
     onChange: (val: boolean) => void
   ) {
     Row({ space: VeloxSpacing.MD }) {
-      Column({ space: 2 }) {
+      Column({ space: 4 }) {
         Text(title)
           .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
           .fontWeight(FontWeight.Medium)
           .fontColor(VeloxColor.textPrimary)
+          .width('100%')
         Text(description)
           .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+          .lineHeight(18)
           .fontColor(VeloxColor.textSecondary)
+          .width('100%')
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
       Toggle({ type: ToggleType.Switch, isOn: checked })
         .selectedColor(VeloxColor.blueAccent)
+        .flexShrink(0)
         .onChange((isOn: boolean) => {
           onChange(isOn);
         })
     }
     .width('100%')
+    .constraintSize({ minHeight: 56 })
     .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
     .alignItems(VerticalAlign.Center)
   }
 
+  @Builder
+  private buildSliderRow(
+    title: string,
+    valueText: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    onChange: (val: number) => void
+  ) {
+    Column({ space: 6 }) {
+      Row({ space: VeloxSpacing.SM }) {
+        Text(title)
+          .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(VeloxColor.textPrimary)
+          .layoutWeight(1)
+        Text(valueText)
+          .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
+          .fontColor(VeloxColor.blueAccent)
+          .fontFeature(VeloxTypography.TABULAR_NUMS)
+          .flexShrink(0)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Slider({
+        value: value,
+        min: min,
+        max: max,
+        step: step,
+        style: SliderStyle.OutSet
+      })
+        .width('100%')
+        .selectedColor(VeloxColor.blueAccent)
+        .trackColor(VeloxColor.groupedFill)
+        .onChange((val: number) => {
+          onChange(val);
+        })
+    }
+    .width('100%')
+    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 10 })
+  }
+
   build() {
-    List({ space: VeloxSpacing.SM }) {
+    List({ space: VeloxSpacing.XS }) {
       // 1. Appearance & Language
-      ListItemGroup({
-        header: this.buildGroupHeader(this.t('settings.section_appearance')),
-        style: ListItemGroupStyle.CARD
-      }) {
-        ListItem({ style: ListItemStyle.CARD }) {
-          Column({ space: VeloxSpacing.MD }) {
+      ListItem() {
+        this.buildGroupHeader(this.t('settings.section_appearance'));
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
+
+      ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+        ListItem() {
+          Column({ space: VeloxSpacing.SM }) {
+            Text(this.t('settings.theme_label'))
+              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+              .fontColor(VeloxColor.textSecondary)
+              .width('100%')
+
             VeloxSegmentControl({
               items: this.getThemeItems(),
               selectedId: this.themeMode,
@@ -355,6 +413,17 @@ export struct SettingsView {
                 this.onThemeModeChanged(mode);
               }
             })
+          }
+          .width('100%')
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
+        }
+
+        ListItem() {
+          Column({ space: VeloxSpacing.SM }) {
+            Text(this.t('settings.lang_label'))
+              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+              .fontColor(VeloxColor.textSecondary)
+              .width('100%')
 
             VeloxSegmentControl({
               items: this.getLanguageItems(),
@@ -367,10 +436,10 @@ export struct SettingsView {
             })
           }
           .width('100%')
-          .padding(VeloxSpacing.LG)
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.pin_telemetry'),
             this.t('settings.pin_telemetry_desc'),
@@ -379,46 +448,37 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
-          Column({ space: 4 }) {
-            Row() {
-              Text(this.t('settings.hud_opacity'))
-                .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                .fontColor(VeloxColor.textPrimary)
-              Blank()
-              Text(`${Math.round(this.prefs.hudIdleOpacity * 100)}%`)
-                .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
-                .fontColor(VeloxColor.blueAccent)
-                .fontFeature(VeloxTypography.TABULAR_NUMS)
-            }
-            .width('100%')
-
-            Slider({
-              value: this.prefs.hudIdleOpacity,
-              min: 0.30,
-              max: 0.90,
-              step: 0.05,
-              style: SliderStyle.OutSet
-            })
-              .selectedColor(VeloxColor.blueAccent)
-              .trackColor(VeloxColor.groupedFill)
-              .onChange((val: number) => {
-                this.commitPrefs({ hudIdleOpacity: Number(val.toFixed(2)) });
-              })
-          }
-          .width('100%')
-          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 10 })
+        ListItem() {
+          this.buildSliderRow(
+            this.t('settings.hud_opacity'),
+            `${Math.round(this.prefs.hudIdleOpacity * 100)}%`,
+            this.prefs.hudIdleOpacity,
+            0.30,
+            0.90,
+            0.05,
+            (val: number) => this.commitPrefs({ hudIdleOpacity: Number(val.toFixed(2)) })
+          );
         }
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
       .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
 
       // 2. Identity & Security
-      ListItemGroup({
-        header: this.buildGroupHeader(this.t('settings.section_identity')),
-        style: ListItemGroupStyle.CARD
-      }) {
-        ListItem({ style: ListItemStyle.CARD }) {
-          Column({ space: VeloxSpacing.MD }) {
+      ListItem() {
+        this.buildGroupHeader(this.t('settings.section_identity'));
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
+
+      ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+        ListItem() {
+          Column({ space: VeloxSpacing.SM }) {
+            Text(this.t('settings.device_name_label'))
+              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+              .fontColor(VeloxColor.textSecondary)
+              .width('100%')
+
             TextInput({ placeholder: this.t('settings.device_name_label'), text: this.prefs.deviceName })
               .height(42)
               .width('100%')
@@ -432,6 +492,17 @@ export struct SettingsView {
               .onChange((val: string) => {
                 this.commitPrefs({ deviceName: val });
               })
+          }
+          .width('100%')
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
+        }
+
+        ListItem() {
+          Column({ space: VeloxSpacing.SM }) {
+            Text(this.t('settings.custom_pin_label'))
+              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+              .fontColor(VeloxColor.textSecondary)
+              .width('100%')
 
             Row({ space: VeloxSpacing.SM }) {
               TextInput({ placeholder: this.t('settings.custom_pin_placeholder'), text: this.customPinDraft })
@@ -458,14 +529,16 @@ export struct SettingsView {
                   this.applyCustomPin();
                 }
               })
+                .flexShrink(0)
             }
             .width('100%')
+            .alignItems(VerticalAlign.Center)
           }
           .width('100%')
-          .padding(VeloxSpacing.LG)
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.auto_hide_pin'),
             this.t('settings.auto_hide_pin_desc'),
@@ -476,13 +549,15 @@ export struct SettingsView {
 
         if (this.getTrustedDevices().length > 0) {
           ForEach(this.getTrustedDevices(), (dev: VxDiscoveredDevice) => {
-            ListItem({ style: ListItemStyle.CARD }) {
+            ListItem() {
               Row({ space: VeloxSpacing.SM }) {
                 Column({ space: 2 }) {
                   Text(dev.name.length > 0 ? dev.name : dev.display_id)
                     .fontSize(14)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(VeloxColor.textPrimary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                   Text(formatDeviceIdGrouped(dev.device_id))
                     .fontSize(12)
                     .fontColor(VeloxColor.textSecondary)
@@ -501,22 +576,35 @@ export struct SettingsView {
                     this.onRevokeTrustedDevice(dev.device_id);
                   }
                 })
+                  .flexShrink(0)
               }
               .width('100%')
+              .constraintSize({ minHeight: 54 })
               .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
+              .alignItems(VerticalAlign.Center)
             }
           }, (dev: VxDiscoveredDevice) => dev.device_id)
         }
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
       .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
 
       // 3. Video & Decoding
-      ListItemGroup({
-        header: this.buildGroupHeader(this.t('settings.section_video')),
-        style: ListItemGroupStyle.CARD
-      }) {
-        ListItem({ style: ListItemStyle.CARD }) {
-          Column({ space: VeloxSpacing.MD }) {
+      ListItem() {
+        this.buildGroupHeader(this.t('settings.section_video'));
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
+
+      ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+        ListItem() {
+          Column({ space: VeloxSpacing.SM }) {
+            Text(this.t('settings.codec_label'))
+              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
+              .fontColor(VeloxColor.textSecondary)
+              .width('100%')
+
             VeloxSegmentControl({
               items: this.getCodecItems(),
               selectedId: this.prefs.preferredCodec,
@@ -524,40 +612,24 @@ export struct SettingsView {
                 this.commitPrefs({ preferredCodec: id });
               }
             })
-
-            Column({ space: 4 }) {
-              Row() {
-                Text(this.t('settings.max_bitrate'))
-                  .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                  .fontColor(VeloxColor.textPrimary)
-                Blank()
-                Text(`${Math.round(this.prefs.maxBitrateMbps)} Mbps`)
-                  .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
-                  .fontColor(VeloxColor.blueAccent)
-                  .fontFeature(VeloxTypography.TABULAR_NUMS)
-              }
-              .width('100%')
-
-              Slider({
-                value: this.prefs.maxBitrateMbps,
-                min: 10,
-                max: 500,
-                step: 10,
-                style: SliderStyle.OutSet
-              })
-                .selectedColor(VeloxColor.blueAccent)
-                .trackColor(VeloxColor.groupedFill)
-                .onChange((val: number) => {
-                  this.commitPrefs({ maxBitrateMbps: Math.round(val) });
-                })
-            }
-            .width('100%')
           }
           .width('100%')
-          .padding(VeloxSpacing.LG)
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
+          this.buildSliderRow(
+            this.t('settings.max_bitrate'),
+            `${Math.round(this.prefs.maxBitrateMbps)} Mbps`,
+            this.prefs.maxBitrateMbps,
+            10,
+            500,
+            10,
+            (val: number) => this.commitPrefs({ maxBitrateMbps: Math.round(val) })
+          );
+        }
+
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.auto_match_res'),
             this.t('settings.auto_match_res_desc'),
@@ -575,7 +647,7 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.swap_cmd_ctrl'),
             this.t('settings.swap_cmd_ctrl_desc'),
@@ -587,7 +659,7 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.prefer_hdr'),
             this.t('settings.prefer_hdr_desc'),
@@ -596,122 +668,73 @@ export struct SettingsView {
           );
         }
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
       .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
 
       // 4. Touch & Gestures
-      ListItemGroup({
-        header: this.buildGroupHeader(this.t('settings.section_touch')),
-        style: ListItemGroupStyle.CARD
-      }) {
-        ListItem({ style: ListItemStyle.CARD }) {
-          Column({ space: VeloxSpacing.MD }) {
-            Column({ space: 4 }) {
-              Row() {
-                Text(this.t('settings.pointer_sensitivity'))
-                  .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                  .fontColor(VeloxColor.textPrimary)
-                Blank()
-                Text(`${this.prefs.touchConfig.sensitivity.toFixed(2)}x`)
-                  .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
-                  .fontColor(VeloxColor.blueAccent)
-                  .fontFeature(VeloxTypography.TABULAR_NUMS)
-              }
-              .width('100%')
+      ListItem() {
+        this.buildGroupHeader(this.t('settings.section_touch'));
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
 
-              Slider({
-                value: this.prefs.touchConfig.sensitivity,
-                min: 0.5,
-                max: 3.0,
-                step: 0.05,
-                style: SliderStyle.OutSet
-              })
-                .selectedColor(VeloxColor.blueAccent)
-                .trackColor(VeloxColor.groupedFill)
-                .onChange((val: number) => {
-                  this.commitTouchConfig({
-                    sensitivity: Number(val.toFixed(2)),
-                    scrollSpeed: this.prefs.touchConfig.scrollSpeed,
-                    inertiaDecay: this.prefs.touchConfig.inertiaDecay,
-                    naturalScroll: this.prefs.touchConfig.naturalScroll,
-                    tapToClick: this.prefs.touchConfig.tapToClick
-                  });
-                })
-            }
-            .width('100%')
-
-            Column({ space: 4 }) {
-              Row() {
-                Text(this.t('settings.scroll_speed'))
-                  .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                  .fontColor(VeloxColor.textPrimary)
-                Blank()
-                Text(`${this.prefs.touchConfig.scrollSpeed.toFixed(2)}x`)
-                  .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
-                  .fontColor(VeloxColor.blueAccent)
-                  .fontFeature(VeloxTypography.TABULAR_NUMS)
-              }
-              .width('100%')
-
-              Slider({
-                value: this.prefs.touchConfig.scrollSpeed,
-                min: 0.5,
-                max: 3.0,
-                step: 0.05,
-                style: SliderStyle.OutSet
-              })
-                .selectedColor(VeloxColor.blueAccent)
-                .trackColor(VeloxColor.groupedFill)
-                .onChange((val: number) => {
-                  this.commitTouchConfig({
-                    sensitivity: this.prefs.touchConfig.sensitivity,
-                    scrollSpeed: Number(val.toFixed(2)),
-                    inertiaDecay: this.prefs.touchConfig.inertiaDecay,
-                    naturalScroll: this.prefs.touchConfig.naturalScroll,
-                    tapToClick: this.prefs.touchConfig.tapToClick
-                  });
-                })
-            }
-            .width('100%')
-
-            Column({ space: 4 }) {
-              Row() {
-                Text(this.t('settings.inertia_decay'))
-                  .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                  .fontColor(VeloxColor.textPrimary)
-                Blank()
-                Text(`${this.prefs.touchConfig.inertiaDecay.toFixed(2)}`)
-                  .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
-                  .fontColor(VeloxColor.blueAccent)
-                  .fontFeature(VeloxTypography.TABULAR_NUMS)
-              }
-              .width('100%')
-
-              Slider({
-                value: this.prefs.touchConfig.inertiaDecay,
-                min: 0.85,
-                max: 0.98,
-                step: 0.01,
-                style: SliderStyle.OutSet
-              })
-                .selectedColor(VeloxColor.blueAccent)
-                .trackColor(VeloxColor.groupedFill)
-                .onChange((val: number) => {
-                  this.commitTouchConfig({
-                    sensitivity: this.prefs.touchConfig.sensitivity,
-                    scrollSpeed: this.prefs.touchConfig.scrollSpeed,
-                    inertiaDecay: Number(val.toFixed(2)),
-                    naturalScroll: this.prefs.touchConfig.naturalScroll,
-                    tapToClick: this.prefs.touchConfig.tapToClick
-                  });
-                })
-            }
-            .width('100%')
-          }
-          .width('100%')
-          .padding(VeloxSpacing.LG)
+      ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+        ListItem() {
+          this.buildSliderRow(
+            this.t('settings.pointer_sensitivity'),
+            `${this.prefs.touchConfig.sensitivity.toFixed(2)}x`,
+            this.prefs.touchConfig.sensitivity,
+            0.5,
+            3.0,
+            0.05,
+            (val: number) => this.commitTouchConfig({
+              sensitivity: Number(val.toFixed(2)),
+              scrollSpeed: this.prefs.touchConfig.scrollSpeed,
+              inertiaDecay: this.prefs.touchConfig.inertiaDecay,
+              naturalScroll: this.prefs.touchConfig.naturalScroll,
+              tapToClick: this.prefs.touchConfig.tapToClick
+            })
+          );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
+          this.buildSliderRow(
+            this.t('settings.scroll_speed'),
+            `${this.prefs.touchConfig.scrollSpeed.toFixed(2)}x`,
+            this.prefs.touchConfig.scrollSpeed,
+            0.5,
+            3.0,
+            0.05,
+            (val: number) => this.commitTouchConfig({
+              sensitivity: this.prefs.touchConfig.sensitivity,
+              scrollSpeed: Number(val.toFixed(2)),
+              inertiaDecay: this.prefs.touchConfig.inertiaDecay,
+              naturalScroll: this.prefs.touchConfig.naturalScroll,
+              tapToClick: this.prefs.touchConfig.tapToClick
+            })
+          );
+        }
+
+        ListItem() {
+          this.buildSliderRow(
+            this.t('settings.inertia_decay'),
+            `${this.prefs.touchConfig.inertiaDecay.toFixed(2)}`,
+            this.prefs.touchConfig.inertiaDecay,
+            0.85,
+            0.98,
+            0.01,
+            (val: number) => this.commitTouchConfig({
+              sensitivity: this.prefs.touchConfig.sensitivity,
+              scrollSpeed: this.prefs.touchConfig.scrollSpeed,
+              inertiaDecay: Number(val.toFixed(2)),
+              naturalScroll: this.prefs.touchConfig.naturalScroll,
+              tapToClick: this.prefs.touchConfig.tapToClick
+            })
+          );
+        }
+
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.natural_scroll'),
             this.t('settings.natural_scroll_desc'),
@@ -726,7 +749,7 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.tap_to_click'),
             this.t('settings.tap_to_click_desc'),
@@ -741,14 +764,19 @@ export struct SettingsView {
           );
         }
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
       .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
 
       // 5. Network & Diagnostics
-      ListItemGroup({
-        header: this.buildDiagnosticsHeader(),
-        style: ListItemGroupStyle.CARD
-      }) {
-        ListItem({ style: ListItemStyle.CARD }) {
+      ListItem() {
+        this.buildDiagnosticsHeader();
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
+
+      ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+        ListItem() {
           Row({ space: VeloxSpacing.SM }) {
             TextInput({ placeholder: this.t('settings.relay_placeholder'), text: this.relayDraft })
               .height(42)
@@ -772,13 +800,15 @@ export struct SettingsView {
                 this.applyRelayServer();
               }
             })
+              .flexShrink(0)
           }
           .width('100%')
           .padding(VeloxSpacing.LG)
+          .alignItems(VerticalAlign.Center)
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
-          Row() {
+        ListItem() {
+          Row({ space: VeloxSpacing.SM }) {
             Text(this.t('settings.diag_port'))
               .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
               .fontColor(VeloxColor.textPrimary)
@@ -787,12 +817,15 @@ export struct SettingsView {
               .fontSize(13)
               .fontColor(VeloxColor.textSecondary)
               .fontFeature(VeloxTypography.TABULAR_NUMS)
+              .flexShrink(0)
           }
           .width('100%')
+          .constraintSize({ minHeight: 48 })
           .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
+          .alignItems(VerticalAlign.Center)
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.prefer_ipv6'),
             this.t('settings.prefer_ipv6_desc'),
@@ -801,7 +834,7 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           this.buildSwitchRow(
             this.t('settings.enable_mdns'),
             this.t('settings.enable_mdns_desc'),
@@ -810,7 +843,7 @@ export struct SettingsView {
           );
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           Row({ space: VeloxSpacing.SM }) {
             Column({ space: 2 }) {
               Text(this.t('settings.diag_decoder'))
@@ -819,6 +852,7 @@ export struct SettingsView {
                 .fontColor(VeloxColor.textPrimary)
               Text(`${this.diagnostics.decoderCodec} · ${this.diagnostics.decoderColorSpace} · ${this.diagnostics.lastDecodeLatencyMs.toFixed(1)}ms`)
                 .fontSize(12)
+                .lineHeight(17)
                 .fontColor(VeloxColor.textSecondary)
                 .fontFeature(VeloxTypography.TABULAR_NUMS)
             }
@@ -832,12 +866,15 @@ export struct SettingsView {
               tone: this.diagnostics.decoderLowLatency ? 'success' : 'neutral',
               compact: true
             })
+              .flexShrink(0)
           }
           .width('100%')
+          .constraintSize({ minHeight: 54 })
           .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
+          .alignItems(VerticalAlign.Center)
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           Row({ space: VeloxSpacing.SM }) {
             Column({ space: 2 }) {
               Text(this.t('settings.diag_surface'))
@@ -846,6 +883,7 @@ export struct SettingsView {
                 .fontColor(VeloxColor.textPrimary)
               Text(`${this.diagnostics.surfaceWidth}×${this.diagnostics.surfaceHeight} · ${this.diagnostics.decoderHdrMode}`)
                 .fontSize(12)
+                .lineHeight(17)
                 .fontColor(VeloxColor.textSecondary)
                 .fontFeature(VeloxTypography.TABULAR_NUMS)
             }
@@ -857,12 +895,15 @@ export struct SettingsView {
               tone: this.diagnostics.surfaceReady ? 'success' : 'neutral',
               compact: true
             })
+              .flexShrink(0)
           }
           .width('100%')
+          .constraintSize({ minHeight: 54 })
           .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
+          .alignItems(VerticalAlign.Center)
         }
 
-        ListItem({ style: ListItemStyle.CARD }) {
+        ListItem() {
           Row({ space: VeloxSpacing.SM }) {
             Column({ space: 2 }) {
               Text(this.t('settings.diag_audio'))
@@ -871,6 +912,7 @@ export struct SettingsView {
                 .fontColor(VeloxColor.textPrimary)
               Text(`${this.diagnostics.audioSampleRate} Hz · ${this.diagnostics.audioChannels}ch`)
                 .fontSize(12)
+                .lineHeight(17)
                 .fontColor(VeloxColor.textSecondary)
                 .fontFeature(VeloxTypography.TABULAR_NUMS)
             }
@@ -884,14 +926,17 @@ export struct SettingsView {
               tone: this.diagnostics.audioFastMode ? 'success' : 'warning',
               compact: true
             })
+              .flexShrink(0)
           }
           .width('100%')
+          .constraintSize({ minHeight: 54 })
           .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
+          .alignItems(VerticalAlign.Center)
         }
 
         ForEach(this.permissionStatuses, (perm: PermissionCheckItem) => {
-          ListItem({ style: ListItemStyle.CARD }) {
-            Row() {
+          ListItem() {
+            Row({ space: VeloxSpacing.SM }) {
               Text(this.t(perm.labelKey))
                 .fontSize(14)
                 .fontColor(VeloxColor.textPrimary)
@@ -902,19 +947,28 @@ export struct SettingsView {
                 tone: perm.granted ? 'success' : 'neutral',
                 compact: true
               })
+                .flexShrink(0)
             }
             .width('100%')
+            .constraintSize({ minHeight: 48 })
             .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 12, bottom: 12 })
+            .alignItems(VerticalAlign.Center)
           }
         }, (perm: PermissionCheckItem) => `${perm.name}_${perm.granted}`)
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 760 })
       .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
     }
     .width('100%')
     .height('100%')
-    .constraintSize({ maxWidth: 760 })
+    .alignListItem(ListItemAlign.Center)
+    .padding({
+      left: this.currentBreakpoint === 'sm' ? VeloxSpacing.XS : VeloxSpacing.XL,
+      right: this.currentBreakpoint === 'sm' ? VeloxSpacing.XS : VeloxSpacing.XL
+    })
     .contentStartOffset(VeloxSpacing.XS)
-    .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
+    .contentEndOffset(VeloxSpacing.XXL)
     .scrollBar(BarState.Auto)
     .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
     .chainAnimation(true)

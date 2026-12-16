@@ -191,6 +191,8 @@ export struct LobbyView {
             }
           })
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
 
         ListItem() {
           HostHeroCard({
@@ -209,66 +211,85 @@ export struct LobbyView {
             }
           })
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
       } else {
         ListItem() {
-          HostHeroCard({
-            deviceName: this.deviceName,
-            hostReady: $hostReady,
-            identity: $identity,
-            autoHidePin: this.autoHidePin,
-            onToggleHost: (enabled: boolean) => {
-              this.onToggleHost(enabled);
-            },
-            onRefreshPin: () => {
-              this.onRefreshPin();
-            },
-            onSetCustomPin: (pin: string) => {
-              this.onSetCustomPin(pin);
+          GridRow({
+            columns: { sm: 12, md: 12, lg: 12 },
+            gutter: { x: VeloxSpacing.MD, y: VeloxSpacing.MD },
+            breakpoints: {
+              value: ['600vp', '840vp'],
+              reference: BreakpointsReference.WindowSize
             }
-          })
-        }
-
-        ListItem() {
-          QuickConnectBar({
-            targetText: $quickTarget,
-            pinText: $quickPin,
-            isConnecting: this.connectionState === VxConnectionState.CONNECTING,
-            onConnect: (target: string, pin: string) => {
-              this.onConnectRequested(target, pin, target);
-            },
-            onCancelConnect: () => {
-              this.onCancelConnect();
-            },
-            onStartLoopback: () => {
-              this.onLoopbackRequested();
+          }) {
+            GridCol({ span: { sm: 12, md: 12, lg: 6 } }) {
+              HostHeroCard({
+                deviceName: this.deviceName,
+                hostReady: $hostReady,
+                identity: $identity,
+                autoHidePin: this.autoHidePin,
+                onToggleHost: (enabled: boolean) => {
+                  this.onToggleHost(enabled);
+                },
+                onRefreshPin: () => {
+                  this.onRefreshPin();
+                },
+                onSetCustomPin: (pin: string) => {
+                  this.onSetCustomPin(pin);
+                }
+              })
             }
-          })
-        }
-      }
 
-      if (this.getNearbyPreview().length === 0) {
-        ListItem() {
-          Column({ space: VeloxSpacing.XS }) {
-            this.buildNearbyHeader();
-            VeloxEmptyState({
-              iconName: 'devices',
-              title: this.t('lobby.empty_devices_title'),
-              subtitle: this.t('lobby.empty_devices_desc')
-            })
+            GridCol({ span: { sm: 12, md: 12, lg: 6 } }) {
+              QuickConnectBar({
+                targetText: $quickTarget,
+                pinText: $quickPin,
+                isConnecting: this.connectionState === VxConnectionState.CONNECTING,
+                onConnect: (target: string, pin: string) => {
+                  this.onConnectRequested(target, pin, target);
+                },
+                onCancelConnect: () => {
+                  this.onCancelConnect();
+                },
+                onStartLoopback: () => {
+                  this.onLoopbackRequested();
+                }
+              })
+            }
           }
           .width('100%')
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
+      }
+
+      ListItem() {
+        this.buildNearbyHeader();
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 960 })
+
+      if (this.getNearbyPreview().length === 0) {
+        ListItem() {
+          VeloxEmptyState({
+            iconName: 'devices',
+            title: this.t('lobby.empty_devices_title'),
+            subtitle: this.t('lobby.empty_devices_desc')
+          })
+        }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
       } else {
-        ListItemGroup({
-          header: this.buildNearbyHeader(),
-          style: ListItemGroupStyle.CARD
-        }) {
+        ListItemGroup({ style: ListItemGroupStyle.CARD }) {
           ForEach(this.getNearbyPreview(), (dev: VxDiscoveredDevice) => {
-            ListItem({ style: ListItemStyle.CARD }) {
+            ListItem() {
               this.buildNearbyRow(dev);
             }
           }, (dev: VxDiscoveredDevice) => `${dev.device_id}_${dev.online}_${dev.route_hint}`)
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 960 })
         .divider({
           strokeWidth: '1px',
           color: VeloxColor.divider,
@@ -279,9 +300,9 @@ export struct LobbyView {
     }
     .width('100%')
     .height('100%')
-    .constraintSize({ maxWidth: 920 })
+    .alignListItem(ListItemAlign.Center)
     .contentStartOffset(VeloxSpacing.SM)
-    .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
+    .contentEndOffset(VeloxSpacing.XXL)
     .padding({
       left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
       right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL

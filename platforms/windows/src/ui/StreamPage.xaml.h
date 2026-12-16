@@ -70,6 +70,7 @@ namespace winrt::VeloxRemote::implementation
 
         bool stream_active_ = false;
         bool swapchain_initialized_ = false;
+        uint32_t zero_fps_ticks_ = 0;
         std::atomic<bool> relative_mouse_enabled_{ false };
         bool last_host_cursor_captured_ = false;
         HWND hooked_hwnd_ = nullptr;

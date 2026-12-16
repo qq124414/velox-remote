@@ -11,7 +11,7 @@
         <MicaBackdrop Kind="BaseAlt" />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootShellGrid" Background="{ThemeResource VeloxBgPrimaryBrush}">
+    <Grid x:Name="RootShellGrid" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -48,7 +48,7 @@
         <NavigationView x:Name="MainNavView"
                         Grid.Row="1"
                         PaneDisplayMode="Auto"
-                        OpenPaneLength="208"
+                        OpenPaneLength="224"
                         CompactPaneLength="56"
                         CompactModeThresholdWidth="640"
                         ExpandedModeThresholdWidth="880"

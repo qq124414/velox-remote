@@ -20,10 +20,8 @@ import {
 } from '@velox/design_system';
 import {
   VxConnectionState,
-  VxDiscoveredDevice,
-  VxLocalIdentity
+  VxDiscoveredDevice
 } from '@velox/core_napi';
-import { HostHeroCard } from '../components/HostHeroCard';
 import { QuickConnectBar } from '../components/QuickConnectBar';
 
 /**
@@ -37,21 +35,13 @@ export struct LobbyView {
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
 
-  @Prop deviceName: string = 'HarmonyOS';
-  @Prop autoHidePin: boolean = false;
   @Prop connectionState: number = VxConnectionState.DISCONNECTED;
   @Prop discoveredDevices: VxDiscoveredDevice[] = [];
-  @Link hostReady: boolean;
-  @Link identity: VxLocalIdentity;
 
   onConnectRequested: (peerTarget: string, verifyPin: string, peerLabel: string) => void = () => {};
   onCancelConnect: () => void = () => {};
-  onLoopbackRequested: () => void = () => {};
   onRefreshDevices: () => void = () => {};
   onRemoveDevice: (deviceId: string) => void = () => {};
-  onToggleHost: (enabled: boolean) => void = () => {};
-  onRefreshPin: () => void = () => {};
-  onSetCustomPin: (pin: string) => void = () => {};
 
   @State private quickTarget: string = '';
   @State private quickPin: string = '';
@@ -174,95 +164,21 @@ export struct LobbyView {
 
   build() {
     List({ space: VeloxSpacing.MD }) {
-      if (this.currentBreakpoint === 'sm') {
-        ListItem() {
-          QuickConnectBar({
-            targetText: $quickTarget,
-            pinText: $quickPin,
-            isConnecting: this.connectionState === VxConnectionState.CONNECTING,
-            onConnect: (target: string, pin: string) => {
-              this.onConnectRequested(target, pin, target);
-            },
-            onCancelConnect: () => {
-              this.onCancelConnect();
-            },
-            onStartLoopback: () => {
-              this.onLoopbackRequested();
-            }
-          })
-        }
-        .width('100%')
-        .constraintSize({ maxWidth: 960 })
-
-        ListItem() {
-          HostHeroCard({
-            deviceName: this.deviceName,
-            hostReady: $hostReady,
-            identity: $identity,
-            autoHidePin: this.autoHidePin,
-            onToggleHost: (enabled: boolean) => {
-              this.onToggleHost(enabled);
-            },
-            onRefreshPin: () => {
-              this.onRefreshPin();
-            },
-            onSetCustomPin: (pin: string) => {
-              this.onSetCustomPin(pin);
-            }
-          })
-        }
-        .width('100%')
-        .constraintSize({ maxWidth: 960 })
-      } else {
-        ListItem() {
-          GridRow({
-            columns: { sm: 12, md: 12, lg: 12 },
-            gutter: { x: VeloxSpacing.MD, y: VeloxSpacing.MD },
-            breakpoints: {
-              value: ['600vp', '840vp'],
-              reference: BreakpointsReference.WindowSize
-            }
-          }) {
-            GridCol({ span: { sm: 12, md: 12, lg: 6 } }) {
-              HostHeroCard({
-                deviceName: this.deviceName,
-                hostReady: $hostReady,
-                identity: $identity,
-                autoHidePin: this.autoHidePin,
-                onToggleHost: (enabled: boolean) => {
-                  this.onToggleHost(enabled);
-                },
-                onRefreshPin: () => {
-                  this.onRefreshPin();
-                },
-                onSetCustomPin: (pin: string) => {
-                  this.onSetCustomPin(pin);
-                }
-              })
-            }
-
-            GridCol({ span: { sm: 12, md: 12, lg: 6 } }) {
-              QuickConnectBar({
-                targetText: $quickTarget,
-                pinText: $quickPin,
-                isConnecting: this.connectionState === VxConnectionState.CONNECTING,
-                onConnect: (target: string, pin: string) => {
-                  this.onConnectRequested(target, pin, target);
-                },
-                onCancelConnect: () => {
-                  this.onCancelConnect();
-                },
-                onStartLoopback: () => {
-                  this.onLoopbackRequested();
-                }
-              })
-            }
+      ListItem() {
+        QuickConnectBar({
+          targetText: $quickTarget,
+          pinText: $quickPin,
+          isConnecting: this.connectionState === VxConnectionState.CONNECTING,
+          onConnect: (target: string, pin: string) => {
+            this.onConnectRequested(target, pin, target);
+          },
+          onCancelConnect: () => {
+            this.onCancelConnect();
           }
-          .width('100%')
-        }
-        .width('100%')
-        .constraintSize({ maxWidth: 960 })
+        })
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 960 })
 
       ListItem() {
         this.buildNearbyHeader();

@@ -79,11 +79,11 @@ namespace VeloxRemote::SurfaceKit
         }
     }
 
-    /// Creates a RokBot Sand hairline card (16px radius, 1px hairline border, zero glow).
+    /// Creates a Fluent Design 2 elevated card (12px radius, 1px crisp stroke).
     inline winrt::Microsoft::UI::Xaml::Controls::Border MakeSandCard(
         winrt::Microsoft::UI::Xaml::FrameworkElement const& scope,
-        double padding = 16.0,
-        double radius = 16.0)
+        double padding = 18.0,
+        double radius = 12.0)
     {
         winrt::Microsoft::UI::Xaml::Controls::Border card;
         card.Padding({ padding, padding, padding, padding });
@@ -105,7 +105,7 @@ namespace VeloxRemote::SurfaceKit
         pill.Padding(compact
             ? winrt::Microsoft::UI::Xaml::Thickness{ 8, 2, 8, 2 }
             : winrt::Microsoft::UI::Xaml::Thickness{ 10, 4, 10, 4 });
-        pill.CornerRadius({ 999, 999, 999, 999 });
+        pill.CornerRadius({ 6, 6, 6, 6 });
         pill.Background(ThemeBrush(scope, BadgeBackgroundKey(tone)));
 
         winrt::Microsoft::UI::Xaml::Controls::TextBlock label;
@@ -133,7 +133,8 @@ namespace VeloxRemote::SurfaceKit
         }
         btn.Width(size);
         btn.Height(size);
-        btn.CornerRadius({ size * 0.5, size * 0.5, size * 0.5, size * 0.5 });
+        double const r = glass ? (size * 0.5) : 8.0;
+        btn.CornerRadius({ r, r, r, r });
 
         winrt::Microsoft::UI::Xaml::Controls::FontIcon icon;
         icon.Glyph(glyph);

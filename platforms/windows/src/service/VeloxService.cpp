@@ -7,6 +7,7 @@
 #include "media/VirtualDisplayManager.h"
 #include "media/WasapiAudioEngine.h"
 
+#include <shlobj.h>
 #include <tlhelp32.h>
 #include <userenv.h>
 #include <wtsapi32.h>
@@ -16,6 +17,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -93,6 +95,67 @@ DWORD FindWinlogonPidInSession(DWORD target_session_id) noexcept {
         } while (Process32NextW(snap.get(), &entry));
     }
     return 0;
+}
+
+bool IsInteractiveUiRunningInSession(DWORD target_session_id) noexcept {
+    HANDLE raw_snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (raw_snap == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    wil::unique_handle snap(raw_snap);
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    if (Process32FirstW(snap.get(), &entry)) {
+        do {
+            if (_wcsicmp(entry.szExeFile, L"VeloxRemoteUI.exe") == 0) {
+                if (target_session_id == 0xFFFFFFFFu) {
+                    return true;
+                }
+                DWORD proc_session = 0xFFFFFFFFu;
+                if (ProcessIdToSessionId(entry.th32ProcessID, &proc_session) && proc_session == target_session_id) {
+                    return true;
+                }
+            }
+        } while (Process32NextW(snap.get(), &entry));
+    }
+    return false;
+}
+
+std::string WideToUtf8Local(std::wstring_view wide) {
+    if (wide.empty()) return {};
+    const int len = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    if (len <= 0) return {};
+    std::string out(static_cast<size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), len, nullptr, nullptr);
+    return out;
+}
+
+std::string ResolveServiceDataDirUtf8() {
+    wchar_t* path = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &path)) && path) {
+        std::filesystem::path dir = std::filesystem::path(path) / L"VeloxRemote";
+        CoTaskMemFree(path);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        return WideToUtf8Local(dir.wstring());
+    }
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramData, KF_FLAG_CREATE, nullptr, &path)) && path) {
+        std::filesystem::path dir = std::filesystem::path(path) / L"VeloxRemote";
+        CoTaskMemFree(path);
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        return WideToUtf8Local(dir.wstring());
+    }
+    return {};
+}
+
+std::string ResolveComputerNameUtf8() {
+    wchar_t buf[256]{};
+    DWORD len = ARRAYSIZE(buf);
+    if (GetComputerNameW(buf, &len) && len > 0) {
+        return WideToUtf8Local(std::wstring_view(buf, len));
+    }
+    return "Windows";
 }
 
 std::string ServiceStateToString(DWORD state) {
@@ -399,7 +462,15 @@ void VeloxService::MonitorAndSuperviseLoop() {
 
     while (WaitForSingleObject(stop_event_.get(), 0) != WAIT_OBJECT_0) {
         const DWORD console_session = WTSGetActiveConsoleSessionId();
-        if (console_session != 0xFFFFFFFFu && (!worker_proc || current_worker_session != console_session)) {
+        const bool ui_active = (console_session != 0xFFFFFFFFu) && IsInteractiveUiRunningInSession(console_session);
+        if (ui_active) {
+            // Yield UDP 47989 and mDNS advertisement cleanly whenever interactive VeloxRemoteUI.exe is running
+            // so the desktop never shows duplicate LAN hosts or rejects the UI's displayed 6-digit PIN.
+            if (worker_proc) {
+                stop_worker_gracefully();
+                current_worker_session = 0xFFFFFFFFu;
+            }
+        } else if (console_session != 0xFFFFFFFFu && (!worker_proc || current_worker_session != console_session)) {
             stop_worker_gracefully();
             if (LaunchWorkerInSession(console_session, worker_proc)) {
                 current_worker_session = console_session;
@@ -454,7 +525,15 @@ void WINAPI VeloxService::ServiceMain(DWORD /*argc*/, LPWSTR* /*argv*/) {
 HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
     AttachThreadToInputDesktop();
 
+    DWORD self_session = 0xFFFFFFFFu;
+    ProcessIdToSessionId(GetCurrentProcessId(), &self_session);
+    if (IsInteractiveUiRunningInSession(self_session)) {
+        return S_OK;
+    }
+
     bridge::EngineConfig cfg{};
+    cfg.data_dir = ResolveServiceDataDirUtf8();
+    cfg.device_name = ResolveComputerNameUtf8();
     cfg.os_type = "windows";
     cfg.preferred_codec = "hevc";
     cfg.enable_mdns = true;
@@ -565,6 +644,7 @@ HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
             SetHostKeepAwake(true);
         }
         encoder.ForceKeyframe();
+        capture.ForceNextFrame();
     };
     host_cb.on_target_bitrate = [&](uint32_t kbps, uint32_t fps) { encoder.ReconfigureBitrate(kbps, fps); };
     host_cb.on_configure_display = [&](uint32_t monitor_idx, uint32_t width, uint32_t height, uint32_t refresh_hz,
@@ -685,10 +765,22 @@ HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
                 next_cfg.fps = change->refresh_hz ? change->refresh_hz : updated_mon.refresh_hz;
                 next_cfg.yuv444 = change->yuv444;
                 next_cfg.hdr10 = change->hdr;
-                encoder.Initialize(capture.GetDevice(), next_cfg, [&](const media::EncodedPacket& pkt) {
+                HRESULT enc_hr = encoder.Initialize(capture.GetDevice(), next_cfg, [&](const media::EncodedPacket& pkt) {
                     engine.report_encode_latency(pkt.encode_latency_ms);
                     engine.push_video_frame(pkt.annexb_data, pkt.width, pkt.height, pkt.pts_us, pkt.vx_flags);
                 });
+                if (FAILED(enc_hr)) {
+                    next_cfg.width = updated_mon.width ? updated_mon.width : 1920;
+                    next_cfg.height = updated_mon.height ? updated_mon.height : 1080;
+                    next_cfg.fps = updated_mon.refresh_hz ? updated_mon.refresh_hz : 60;
+                    next_cfg.yuv444 = false;
+                    next_cfg.hdr10 = false;
+                    encoder.Initialize(capture.GetDevice(), next_cfg, [&](const media::EncodedPacket& pkt) {
+                        engine.report_encode_latency(pkt.encode_latency_ms);
+                        engine.push_video_frame(pkt.annexb_data, pkt.width, pkt.height, pkt.pts_us, pkt.vx_flags);
+                    });
+                }
+                capture.ForceNextFrame();
                 return;
             }
             encoder.EncodeTexture(frame.texture.get(), frame.pts_us);
@@ -703,7 +795,11 @@ HRESULT VeloxService::RunInteractiveHostWorker(uint16_t host_port) {
     shutdown_wait.ResetEvent();
     g_console_stop_event.store(shutdown_wait.get(), std::memory_order_release);
     SetConsoleCtrlHandler(&WorkerConsoleCtrlHandler, TRUE);
-    WaitForSingleObject(shutdown_wait.get(), INFINITE);
+    while (WaitForSingleObject(shutdown_wait.get(), 1000) == WAIT_TIMEOUT) {
+        if (IsInteractiveUiRunningInSession(self_session)) {
+            break;
+        }
+    }
     SetConsoleCtrlHandler(&WorkerConsoleCtrlHandler, FALSE);
     g_console_stop_event.store(nullptr, std::memory_order_release);
 

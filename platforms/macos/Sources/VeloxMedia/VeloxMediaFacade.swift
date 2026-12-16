@@ -358,6 +358,7 @@ public final class VeloxHostMediaPipeline: @unchecked Sendable {
     public var onClientDisconnected: ((_ remainingClients: UInt32) -> Void)?
     public var onPowerActionResult: ((_ action: UInt32, _ success: Bool, _ detail: String) -> Void)?
     public var onEmergencyPrivacyUnlock: (() -> Void)?
+    public var onNeedsCaptureStart: (() -> Void)?
     public var onError: ((String) -> Void)?
 
     /// Automatically writes incoming clipboard images & file URLs to `NSPasteboard.general`.
@@ -692,6 +693,12 @@ public final class VeloxHostMediaPipeline: @unchecked Sendable {
     }
 
     public func requestKeyframe() {
+        if !isRunning {
+            let cb = onNeedsCaptureStart
+            DispatchQueue.main.async {
+                cb?()
+            }
+        }
         encoder.requestKeyframe()
         cursorTracker.forceNextShapeUpload()
     }

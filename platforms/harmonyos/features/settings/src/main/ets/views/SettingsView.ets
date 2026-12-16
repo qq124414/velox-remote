@@ -497,56 +497,6 @@ export struct SettingsView {
           .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
         }
 
-        ListItem() {
-          Column({ space: VeloxSpacing.SM }) {
-            Text(this.t('settings.custom_pin_label'))
-              .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
-              .fontColor(VeloxColor.textSecondary)
-              .width('100%')
-
-            Row({ space: VeloxSpacing.SM }) {
-              TextInput({ placeholder: this.t('settings.custom_pin_placeholder'), text: this.customPinDraft })
-                .type(InputType.Number)
-                .maxLength(6)
-                .height(42)
-                .layoutWeight(1)
-                .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                .fontColor(VeloxColor.textPrimary)
-                .placeholderColor(VeloxColor.textTertiary)
-                .caretColor(VeloxColor.blueAccent)
-                .backgroundColor(VeloxColor.inputBg)
-                .borderRadius(VeloxRadius.INPUT)
-                .cancelButton({ style: CancelButtonStyle.INPUT })
-                .fontFeature(VeloxTypography.TABULAR_NUMS)
-                .onChange((val: string) => {
-                  this.customPinDraft = normalizeDigits(val).slice(0, 6);
-                })
-
-              VeloxPrimaryCapsuleButton({
-                label: this.t('settings.update_pin'),
-                buttonHeight: 42,
-                onTap: () => {
-                  this.applyCustomPin();
-                }
-              })
-                .flexShrink(0)
-            }
-            .width('100%')
-            .alignItems(VerticalAlign.Center)
-          }
-          .width('100%')
-          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 14, bottom: 14 })
-        }
-
-        ListItem() {
-          this.buildSwitchRow(
-            this.t('settings.auto_hide_pin'),
-            this.t('settings.auto_hide_pin_desc'),
-            this.prefs.autoHidePin,
-            (val: boolean) => this.commitPrefs({ autoHidePin: val })
-          );
-        }
-
         if (this.getTrustedDevices().length > 0) {
           ForEach(this.getTrustedDevices(), (dev: VxDiscoveredDevice) => {
             ListItem() {

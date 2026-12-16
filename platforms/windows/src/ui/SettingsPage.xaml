@@ -6,7 +6,7 @@
     Background="Transparent">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="32,20,32,40" Spacing="20" MaxWidth="760">
+        <StackPanel Padding="36,24,36,44" Spacing="20" MaxWidth="880">
 
             <!-- Clean Page Header -->
             <TextBlock x:Name="PageTitleText"

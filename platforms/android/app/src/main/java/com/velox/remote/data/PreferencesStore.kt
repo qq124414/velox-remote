@@ -96,7 +96,7 @@ class PreferencesStore(
                 preferIpv6Direct = prefs[Keys.PREFER_IPV6_DIRECT] ?: true,
                 enableMdnsDiscovery = prefs[Keys.ENABLE_MDNS_DISCOVERY] ?: true,
                 autoSwapCmdCtrl = prefs[Keys.AUTO_SWAP_CMD_CTRL] ?: true,
-                autoMatchResolution = prefs[Keys.AUTO_MATCH_RESOLUTION] ?: true,
+                autoMatchResolution = prefs[Keys.AUTO_MATCH_RESOLUTION] ?: false,
                 autoReconnect = prefs[Keys.AUTO_RECONNECT] ?: true,
                 autoPointerLock = prefs[Keys.AUTO_POINTER_LOCK] ?: true,
                 touchPhysics = TouchPhysicsConfig(

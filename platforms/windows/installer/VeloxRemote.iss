@@ -75,7 +75,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "installservice"; Description: "Install and start Session 0 host service (VeloxRemoteSvc) for UAC, Lock-Screen, and unattended reboot control"; GroupDescription: "Host Service (Recommended for Host PCs):"; Flags: checkedonce
+Name: "installservice"; Description: "Install Session 0 unattended host service (advanced: for UAC and lock-screen control)"; GroupDescription: "Optional Unattended Service:"; Flags: unchecked
 Name: "autostart"; Description: "Start Velox Remote automatically when signing in to Windows"; GroupDescription: "Startup Options:"; Flags: unchecked
 
 [Files]
@@ -119,6 +119,13 @@ begin
   Result := '';
   Exec(ExpandConstant('{sys}\sc.exe'), 'stop VeloxRemoteSvc', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
+  // Remove any previously installed legacy background service when unattended service task is unchecked
+  // so VeloxRemoteSvc never shadows VeloxRemoteUI with a duplicate LAN host.
+  if not WizardIsTaskSelected('installservice') then
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'), 'delete VeloxRemoteSvc', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(250);
+  end;
 end;
 
 // Ensure VeloxRemoteSvc is stopped before file removal even if --uninstall was skipped or already removed.

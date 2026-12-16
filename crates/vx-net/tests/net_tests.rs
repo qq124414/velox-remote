@@ -727,3 +727,142 @@ async fn dual_stack_host_accepts_ipv4_client_and_reports_auth_failed_cleanly() {
     ok.disconnect();
     host.shutdown();
 }
+
+#[tokio::test]
+async fn second_host_cannot_hijack_same_udp_port_and_rebind_succeeds_after_shutdown() {
+    let state1 = EngineState::new(EngineConfig {
+        device_name: Some("Host-1".into()),
+        os_type: Some("windows".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+    let state2 = EngineState::new(EngineConfig {
+        device_name: Some("Host-2".into()),
+        os_type: Some("windows".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+
+    let host1 = QuicHost::start(
+        SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0),
+        Arc::clone(&state1),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(HostCallbacks::default()),
+    )
+    .unwrap();
+    let bound_port = host1.local_addr().port();
+
+    // A second host attempting to bind the exact same port must fail instead of silently hijacking packets.
+    let conflict = QuicHost::start(
+        SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), bound_port),
+        Arc::clone(&state2),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(HostCallbacks::default()),
+    );
+    assert!(
+        conflict.is_err(),
+        "second QuicHost must not share/hijack the same UDP port {bound_port}"
+    );
+
+    // After clean shutdown_and_release(), rebinding the same port must succeed immediately.
+    host1.shutdown_and_release().await;
+    let host2 = QuicHost::start(
+        SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), bound_port),
+        Arc::clone(&state2),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(HostCallbacks::default()),
+    )
+    .expect("rebinding port after shutdown_and_release must succeed");
+    host2.shutdown_and_release().await;
+}
+
+#[tokio::test]
+async fn host_does_not_emit_connection_changed_and_streams_large_video_frames_cleanly() {
+    use vx_state::ConnectionState;
+
+    let host_state = EngineState::new(EngineConfig {
+        device_name: Some("Host-NoPopup".into()),
+        os_type: Some("macos".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+    let client_state = EngineState::new(EngineConfig {
+        device_name: Some("Client-Viewer".into()),
+        os_type: Some("ohos".into()),
+        enable_os_clipboard: Some(false),
+        ..Default::default()
+    });
+
+    let host = QuicHost::start(
+        SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
+        Arc::clone(&host_state),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(HostCallbacks::default()),
+    )
+    .unwrap();
+    let pin = host_state.identity.verify_pin();
+    let addr = host.local_addr();
+
+    let rx_frames = Arc::new(AtomicUsize::new(0));
+    let rx_bytes = Arc::new(AtomicUsize::new(0));
+    let client = QuicClient::connect(
+        addr,
+        &pin,
+        Arc::clone(&client_state),
+        Arc::new(ClipboardBridge::new(false)),
+        Arc::new(ClientCallbacks {
+            on_video_frame: Some({
+                let f = Arc::clone(&rx_frames);
+                let b = Arc::clone(&rx_bytes);
+                Arc::new(move |nal, _, _, _, _| {
+                    f.fetch_add(1, Ordering::SeqCst);
+                    b.fetch_add(nal.len(), Ordering::SeqCst);
+                })
+            }),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap();
+
+    tokio::time::sleep(Duration::from_millis(80)).await;
+
+    // Host must NOT set client connection_state or emit ConnectionChanged (which popped host stream window).
+    let host_snap = host_state.telemetry.snapshot();
+    assert_eq!(host_snap.connected_clients, 1);
+    assert_eq!(host_snap.connection_state, ConnectionState::Disconnected);
+    let host_events_json = host_state.drain_events_json();
+    assert!(
+        !host_events_json.contains("\"connection_changed\""),
+        "QuicHost must never emit connection_changed to its own UI, got: {host_events_json}"
+    );
+
+    // Client MUST emit ConnectionChanged.
+    let client_events_json = client_state.drain_events_json();
+    assert!(
+        client_events_json.contains("\"connection_changed\""),
+        "QuicClient must emit connection_changed on connect, got: {client_events_json}"
+    );
+
+    // Push a realistic 120 KiB IDR keyframe + 2 delta frames; all must arrive cleanly under QUIC MTU.
+    let idr = Bytes::from(vec![0xABu8; 120 * 1024]);
+    let delta = Bytes::from(vec![0xCDu8; 16 * 1024]);
+    host.push_video_frame(idr.clone(), 2560, 1440, 1000, VX_CODEC_HEVC | VX_FRAME_KEYFRAME)
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(25)).await;
+    host.push_video_frame(delta.clone(), 2560, 1440, 2000, VX_CODEC_HEVC)
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(25)).await;
+    host.push_video_frame(delta.clone(), 2560, 1440, 3000, VX_CODEC_HEVC)
+        .unwrap();
+
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(rx_frames.load(Ordering::SeqCst), 3);
+    assert_eq!(
+        rx_bytes.load(Ordering::SeqCst),
+        idr.len() + delta.len() * 2
+    );
+
+    client.disconnect();
+    host.shutdown_and_release().await;
+}

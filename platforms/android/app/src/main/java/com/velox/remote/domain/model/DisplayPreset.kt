@@ -110,7 +110,7 @@ data class UserPreferences(
     val preferIpv6Direct: Boolean = true,
     val enableMdnsDiscovery: Boolean = true,
     val autoSwapCmdCtrl: Boolean = true,
-    val autoMatchResolution: Boolean = true,
+    val autoMatchResolution: Boolean = false,
     val autoReconnect: Boolean = true,
     val autoPointerLock: Boolean = true,
     val touchPhysics: TouchPhysicsConfig = TouchPhysicsConfig(),

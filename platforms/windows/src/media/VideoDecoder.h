@@ -80,19 +80,29 @@ private:
     HRESULT EnsureDecoderConfigured(VideoCodec codec, uint32_t width, uint32_t height, uint32_t vx_flags);
     HRESULT NegotiateOutputType(uint32_t vx_flags);
     HRESULT DecodeSingleUnit(const QueuedAccessUnit& unit);
+    bool DrainOneOutputSample(uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms, HRESULT& out_hr);
     void DrainOutputSamples(uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms);
+    void EmitDecodedSample(IMFSample* sample, uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms);
     void ReleaseDecoderObjects() noexcept;
     [[nodiscard]] static VideoCodec CodecFromVxFlags(uint32_t vx_flags) noexcept;
     [[nodiscard]] static double NowMs() noexcept;
 
     wil::com_ptr<ID3D11Device> device_;
+    wil::com_ptr<ID3D11DeviceContext> device_ctx_;
     wil::com_ptr<IMFDXGIDeviceManager> dxgi_manager_;
     wil::com_ptr<IMFTransform> mf_decoder_;
+    wil::com_ptr<IMFMediaEventGenerator> mf_event_gen_;
     wil::com_ptr<ICodecAPI> codec_api_;
+    wil::com_ptr<ID3D11Texture2D> cpu_upload_tex_;
+    uint32_t cpu_upload_w_ = 0;
+    uint32_t cpu_upload_h_ = 0;
     DecodedCallback callback_;
 
     bool mf_started_ = false;
     UINT mf_reset_token_ = 0;
+    bool mf_is_async_ = false;
+    uint32_t mf_need_input_count_ = 0;
+    bool use_cpu_upload_ = false;
     VideoCodec active_codec_ = VideoCodec::HEVC;
     uint32_t configured_width_ = 0;
     uint32_t configured_height_ = 0;

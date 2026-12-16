@@ -115,6 +115,10 @@ public:
     HRESULT StartCaptureLoop(uint32_t target_fps, FrameCallback frame_cb, CursorCallback cursor_cb);
     void StopCaptureLoop();
 
+    /// Signals the capture loop to immediately re-emit the last captured desktop texture even when
+    /// the desktop is static (so PLI / new client connections receive an instant IDR keyframe).
+    void ForceNextFrame() noexcept { force_emit_frame_.store(true, std::memory_order_release); }
+
     [[nodiscard]] bool IsRunning() const noexcept { return running_.load(std::memory_order_acquire); }
     [[nodiscard]] ID3D11Device* GetDevice() const noexcept { return device_.get(); }
     [[nodiscard]] ID3D11DeviceContext* GetContext() const noexcept { return context_.get(); }
@@ -185,6 +189,7 @@ private:
     bool cursor_capture_initialized_ = false;
 
     std::atomic<bool> running_{false};
+    std::atomic<bool> force_emit_frame_{true};
     std::atomic<uint32_t> recovery_count_{0};
     std::thread capture_thread_;
 };

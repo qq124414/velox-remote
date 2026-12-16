@@ -1202,9 +1202,6 @@ impl QuicHost {
         }
         self.endpoint.close(0u32.into(), b"host shutdown");
         self.state.telemetry.set_connected_clients(0);
-        self.state
-            .telemetry
-            .set_connection_state(ConnectionState::Disconnected);
     }
 
     pub fn shutdown(&self) {
@@ -1374,12 +1371,17 @@ async fn handle_incoming_peer(
     .await?;
 
     let conn_state = classify_peer_addr(conn.remote_address());
-    state.telemetry.set_connection_state(conn_state);
-    state.push_connection_changed(
-        conn_state as u32,
-        &client_device_id,
-        route_label(conn_state),
-    );
+    // Note: Do NOT mutate `telemetry.connection_state` or emit `ConnectionChanged` on the Host.
+    // `connection_state` / `ConnectionChanged` represent outgoing Client sessions; emitting them
+    // from `QuicHost` causes the Host UI to pop open a black client streaming window!
+    state.push_event(SessionEvent::Info {
+        message: format!(
+            "Remote controller {} connected ({})",
+            client_device_id,
+            route_label(conn_state)
+        ),
+        timestamp_ms: unix_ms_now(),
+    });
 
     let (ctrl_tx, mut ctrl_rx) = mpsc::unbounded_channel::<ControlMessage>();
     let (video_tx, mut video_rx) = mpsc::channel::<VideoFrameJob>(6);
@@ -1408,11 +1410,15 @@ async fn handle_incoming_peer(
         state.telemetry.set_connected_clients(list.len() as u32);
     }
 
-    // Auto-match client resolution/Hz & clamp 4:4:4 when requested by controlling client.
+    // Auto-match client resolution/Hz & clamp 4:4:4 only for valid landscape desktop/tablet ratios
+    // (never force a desktop physical monitor into a portrait phone resolution like 1260x2848).
     if !client_caps.view_only
         && client_caps.auto_match_resolution
-        && client_caps.native_width >= 320
-        && client_caps.native_height >= 240
+        && client_caps.native_width >= 640
+        && client_caps.native_height >= 360
+        && client_caps.native_width >= client_caps.native_height
+        && client_caps.native_width <= 7680
+        && client_caps.native_height <= 4320
     {
         let target_hz = client_caps.native_hz.clamp(30, 240);
         let y444 = snap.yuv444_on && client_caps.supports_yuv444;
@@ -1460,32 +1466,65 @@ async fn handle_incoming_peer(
             target_fps: video_fps.load(Ordering::Relaxed),
             ..Default::default()
         });
+        let mut adaptive_max_payload = vx_protocol::DEFAULT_MAX_SHARD_PAYLOAD;
         while let Some(job) = video_rx.recv().await {
             let ratio = (video_parity.load(Ordering::Relaxed) as f32) / 100.0;
             fec.set_parity_ratio(ratio);
             pacer.set_target_fps(video_fps.load(Ordering::Relaxed));
 
-            match fec.encode_frame(&job.nal, job.width, job.height, job.pts_us, job.flags) {
-                Ok((_frame_id, shards)) => {
-                    let mut bytes_sent = 0usize;
-                    let send_res = pacer
-                        .pace_send(&shards, |shard| {
-                            bytes_sent += shard.len();
-                            video_conn.send_datagram(shard)
-                        })
-                        .await;
-                    if send_res.is_err() {
+            let mut attempt = 0u8;
+            while attempt < 2 {
+                attempt += 1;
+                if let Some(max_dgram) = video_conn.max_datagram_size() {
+                    let safe_payload = max_dgram
+                        .saturating_sub(vx_protocol::VideoShardHeader::SIZE + 16)
+                        .clamp(256, adaptive_max_payload);
+                    fec.set_max_shard_payload(safe_payload);
+                } else {
+                    fec.set_max_shard_payload(adaptive_max_payload);
+                }
+
+                match fec.encode_frame(&job.nal, job.width, job.height, job.pts_us, job.flags) {
+                    Ok((_frame_id, shards)) => {
+                        let mut bytes_sent = 0usize;
+                        let send_res = pacer
+                            .pace_send(&shards, |shard| {
+                                bytes_sent += shard.len();
+                                video_conn.send_datagram(shard)
+                            })
+                            .await;
+                        match send_res {
+                            Ok(()) => {
+                                video_state.telemetry.record_video_frame(
+                                    bytes_sent,
+                                    job.width as u32,
+                                    job.height as u32,
+                                    false,
+                                );
+                                break;
+                            }
+                            Err(quinn::SendDatagramError::TooLarge) => {
+                                adaptive_max_payload = fec
+                                    .config()
+                                    .max_shard_payload
+                                    .saturating_sub(96)
+                                    .max(256);
+                                tracing::warn!(
+                                    "QUIC datagram TooLarge; shrinking RS-FEC shard payload to {}B and retrying frame",
+                                    adaptive_max_payload
+                                );
+                                continue;
+                            }
+                            Err(e) => {
+                                tracing::warn!("Video datagram stream ended: {e}");
+                                return;
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!("FEC encode skipped frame: {e}");
                         break;
                     }
-                    video_state.telemetry.record_video_frame(
-                        bytes_sent,
-                        job.width as u32,
-                        job.height as u32,
-                        false,
-                    );
-                }
-                Err(e) => {
-                    tracing::warn!("FEC encode skipped frame: {e}");
                 }
             }
         }
@@ -1866,14 +1905,12 @@ async fn handle_incoming_peer(
         list.retain(|p| p.peer_uid != peer_uid);
         let rem = list.len() as u32;
         state.telemetry.set_connected_clients(rem);
-        if rem == 0 {
-            state
-                .telemetry
-                .set_connection_state(ConnectionState::Disconnected);
-            state.push_connection_changed(0, &client_device_id, "disconnected");
-        }
         rem
     };
+    state.push_event(SessionEvent::Info {
+        message: format!("Remote controller {} disconnected", client_device_id),
+        timestamp_ms: unix_ms_now(),
+    });
 
     release_peer_inputs(&callbacks, &input_state, &input_owners);
 

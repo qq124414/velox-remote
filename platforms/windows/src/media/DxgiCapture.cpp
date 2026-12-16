@@ -802,8 +802,14 @@ HRESULT DxgiCapture::AcquireCombinedFrame(uint32_t timeout_ms, CapturedDesktopFr
         dirty_cb(any_visual_change);
     }
 
-    if (!any_visual_change || !gpu_copy_texture_) {
+    if (!gpu_copy_texture_) {
         return DXGI_ERROR_WAIT_TIMEOUT;
+    }
+    if (!any_visual_change && !force_emit_frame_.exchange(false, std::memory_order_acq_rel)) {
+        return DXGI_ERROR_WAIT_TIMEOUT;
+    }
+    if (any_visual_change) {
+        force_emit_frame_.store(false, std::memory_order_release);
     }
 
     out_frame.texture = gpu_copy_texture_;
@@ -855,6 +861,17 @@ HRESULT DxgiCapture::AcquireFrame(uint32_t timeout_ms, CapturedDesktopFrame& out
         if (dirty_cb) {
             dirty_cb(false);
         }
+        if (gpu_copy_texture_ && force_emit_frame_.exchange(false, std::memory_order_acq_rel)) {
+            out_frame.texture = gpu_copy_texture_;
+            out_frame.width = gpu_copy_desc_.Width;
+            out_frame.height = gpu_copy_desc_.Height;
+            out_frame.format = gpu_copy_desc_.Format;
+            out_frame.pts_us = NowMicros();
+            out_frame.is_hdr = (gpu_copy_desc_.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                                gpu_copy_desc_.Format == DXGI_FORMAT_R10G10B10A2_UNORM);
+            out_frame.has_visual_change = true;
+            return S_OK;
+        }
         return hr;
     }
     if (FAILED(hr)) {
@@ -882,6 +899,17 @@ HRESULT DxgiCapture::AcquireFrame(uint32_t timeout_ms, CapturedDesktopFrame& out
     }
 
     if (frame_info.LastPresentTime.QuadPart == 0 || !desktop_resource) {
+        if (gpu_copy_texture_ && force_emit_frame_.exchange(false, std::memory_order_acq_rel)) {
+            out_frame.texture = gpu_copy_texture_;
+            out_frame.width = gpu_copy_desc_.Width;
+            out_frame.height = gpu_copy_desc_.Height;
+            out_frame.format = gpu_copy_desc_.Format;
+            out_frame.pts_us = NowMicros();
+            out_frame.is_hdr = (gpu_copy_desc_.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ||
+                                gpu_copy_desc_.Format == DXGI_FORMAT_R10G10B10A2_UNORM);
+            out_frame.has_visual_change = true;
+            return S_OK;
+        }
         return DXGI_ERROR_WAIT_TIMEOUT;
     }
 
@@ -918,6 +946,7 @@ HRESULT DxgiCapture::AcquireFrame(uint32_t timeout_ms, CapturedDesktopFrame& out
 
     // Zero-copy GPU-to-GPU copy stays strictly in VRAM so ReleaseFrame() runs immediately.
     context_->CopyResource(gpu_copy_texture_.get(), acquired_tex.get());
+    force_emit_frame_.store(false, std::memory_order_release);
 
     out_frame.texture = gpu_copy_texture_;
     out_frame.width = src_desc.Width;

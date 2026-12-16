@@ -135,6 +135,25 @@ impl DeviceRegistry {
             record.last_seen_unix_ms = now_unix_ms();
         }
         let mut map = self.devices.write();
+        if record.online && !record.addresses.is_empty() {
+            let now = record.last_seen_unix_ms;
+            // Prune stale/offline untrusted ghost records that previously owned the exact same ip:port
+            // (e.g., when a peer reinstalled or switched from a service worker to the desktop app).
+            map.retain(|other_id, other| {
+                if other_id == &norm_id || other.trusted {
+                    return true;
+                }
+                let shares_endpoint = other
+                    .addresses
+                    .iter()
+                    .any(|a| record.addresses.contains(a));
+                if !shares_endpoint {
+                    return true;
+                }
+                let stale = now.saturating_sub(other.last_seen_unix_ms) > 15_000;
+                other.online && !stale
+            });
+        }
         if let Some(existing) = map.get(&norm_id) {
             record.trusted |= existing.trusted;
             if record.os_code == 0 {

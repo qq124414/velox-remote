@@ -436,6 +436,7 @@ namespace VeloxRemote
 
         cb.on_request_keyframe = [this]() {
             host_encoder_.ForceKeyframe();
+            host_capture_.ForceNextFrame();
         };
 
         cb.on_target_bitrate = [this](uint32_t targetKbps, uint32_t targetFps) {
@@ -514,21 +515,29 @@ namespace VeloxRemote
                     encCfg.hdr10 = hdr;
                     if (host_capture_.GetDevice())
                     {
-                        host_encoder_.Initialize(
-                            host_capture_.GetDevice(),
-                            encCfg,
-                            [this](velox::media::EncodedPacket const& pkt) {
-                                if (bridge_ && !shutting_down_.load(std::memory_order_acquire))
-                                {
-                                    bridge_->push_video_frame(
-                                        pkt.annexb_data,
-                                        pkt.width,
-                                        pkt.height,
-                                        pkt.pts_us,
-                                        pkt.vx_flags);
-                                    bridge_->report_encode_latency(pkt.encode_latency_ms);
-                                }
-                            });
+                        auto onEncoded = [this](velox::media::EncodedPacket const& pkt) {
+                            if (bridge_ && !shutting_down_.load(std::memory_order_acquire))
+                            {
+                                bridge_->push_video_frame(
+                                    pkt.annexb_data,
+                                    pkt.width,
+                                    pkt.height,
+                                    pkt.pts_us,
+                                    pkt.vx_flags);
+                                bridge_->report_encode_latency(pkt.encode_latency_ms);
+                            }
+                        };
+                        HRESULT encHr = host_encoder_.Initialize(host_capture_.GetDevice(), encCfg, onEncoded);
+                        if (FAILED(encHr))
+                        {
+                            encCfg.width = activeMon.width ? activeMon.width : 1920;
+                            encCfg.height = activeMon.height ? activeMon.height : 1080;
+                            encCfg.fps = activeMon.refresh_hz ? activeMon.refresh_hz : 60;
+                            encCfg.yuv444 = false;
+                            encCfg.hdr10 = false;
+                            host_encoder_.Initialize(host_capture_.GetDevice(), encCfg, onEncoded);
+                        }
+                        host_capture_.ForceNextFrame();
                     }
                 }
             }).detach();
@@ -888,7 +897,24 @@ namespace VeloxRemote
             return true;
         }
 
-        int32_t const rc = bridge_->start_host(port, BuildHostCallbacks());
+        // Ask any background Session 0 service worker to release UDP port before interactive UI binds.
+        if (HANDLE stopEv = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Global\\VeloxRemoteSvc_StopWorker"))
+        {
+            SetEvent(stopEv);
+            CloseHandle(stopEv);
+        }
+
+        int32_t rc = VX_ERR_INTERNAL;
+        for (int attempt = 0; attempt < 4; ++attempt)
+        {
+            rc = bridge_->start_host(port, BuildHostCallbacks());
+            if (rc == VX_OK)
+            {
+                break;
+            }
+            Sleep(250);
+        }
+
         if (rc == VX_OK)
         {
             host_running_.store(true, std::memory_order_release);
@@ -903,6 +929,13 @@ namespace VeloxRemote
             }).detach();
             return true;
         }
+
+        std::string err = bridge_->get_last_error();
+        ShowToast(
+            err.empty()
+                ? VXL(L"被控端口被占用，请关闭重复进程后重试", L"Host port is already in use")
+                : Utf8ToHstring(err),
+            true);
         return false;
     }
 
@@ -1117,6 +1150,10 @@ namespace VeloxRemote
                     }
                 }
             });
+        if (SUCCEEDED(hr) && bridge_ && bridge_->is_valid())
+        {
+            bridge_->request_keyframe();
+        }
         return hr;
     }
 

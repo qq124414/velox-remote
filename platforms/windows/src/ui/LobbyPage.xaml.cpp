@@ -194,31 +194,9 @@ namespace winrt::VeloxRemote::implementation
 
     void LobbyPage::ProbeReadinessWarningsAsync()
     {
-        auto dispatcher = DispatcherQueue();
-        auto weakThis = get_weak();
-        std::thread([dispatcher, weakThis]() {
-            auto report = ::VeloxRemote::VeloxAppState::Instance().QuerySystemDiagnostics();
-            bool const needsServiceOrDrivers = !report.service.running;
-
-            dispatcher.TryEnqueue([weakThis, needsServiceOrDrivers]() {
-                auto strong = weakThis.get();
-                if (!strong)
-                {
-                    return;
-                }
-                if (needsServiceOrDrivers)
-                {
-                    strong->DriverNoticeText().Text(VXL(
-                        L"安装后台服务后可支持锁屏与管理员权限窗口的远程控制",
-                        L"Install the background service for lock-screen and UAC control"));
-                    strong->DriverNoticeBanner().Visibility(Visibility::Visible);
-                }
-                else
-                {
-                    strong->DriverNoticeBanner().Visibility(Visibility::Collapsed);
-                }
-            });
-        }).detach();
+        // Interactive UI host works directly without requiring the optional Session 0 service,
+        // so keep the Lobby calm and free of permanent service warning banners.
+        DriverNoticeBanner().Visibility(Visibility::Collapsed);
     }
 
     void LobbyPage::UpdateConnectButtonVisual()
@@ -484,9 +462,9 @@ namespace winrt::VeloxRemote::implementation
 
     UIElement LobbyPage::BuildDeviceCard(velox::bridge::DiscoveredDevice const& dev)
     {
-        auto card = ::VeloxRemote::SurfaceKit::MakeSandCard(*this, 16.0, 16.0);
-        card.Width(304);
-        card.Margin({ 0, 0, 12, 12 });
+        auto card = ::VeloxRemote::SurfaceKit::MakeSandCard(*this, 18.0, 12.0);
+        card.Width(340);
+        card.Margin({ 0, 0, 16, 16 });
 
         card.PointerEntered([this, card](IInspectable const&, PointerRoutedEventArgs const&) {
             card.Background(::VeloxRemote::SurfaceKit::ThemeBrush(*this, L"VeloxCardHoverBgBrush"));
@@ -611,8 +589,8 @@ namespace winrt::VeloxRemote::implementation
         actions.ColumnDefinitions().Append(a2);
 
         auto connectBtn = dev.online
-            ? ::VeloxRemote::SurfaceKit::MakePrimaryCapsuleButton(VXL(L"连接", L"Connect"), 34.0)
-            : ::VeloxRemote::SurfaceKit::MakeSecondaryCapsuleButton(VXL(L"连接", L"Connect"), 34.0);
+            ? ::VeloxRemote::SurfaceKit::MakePrimaryCapsuleButton(VXL(L"连接", L"Connect"), 36.0)
+            : ::VeloxRemote::SurfaceKit::MakeSecondaryCapsuleButton(VXL(L"连接", L"Connect"), 36.0);
         connectBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
         connectBtn.Click([this, dev](IInspectable const&, RoutedEventArgs const&) {
             if (dev.trusted)

@@ -10,49 +10,50 @@
          ========================================================================= -->
     <ResourceDictionary.ThemeDictionaries>
 
-        <!-- DARK MODE (RokBot Sand Dark) -->
+        <!-- DARK MODE (Windows 11 Fluent Design 2 Dark + Mica BaseAlt) -->
         <ResourceDictionary x:Key="Default">
             <!-- Base & Surface Hierarchy -->
-            <Color x:Key="VeloxBgPrimaryColor">#FF141414</Color>
-            <Color x:Key="VeloxBgSecondaryColor">#FF1E1E1E</Color>
-            <Color x:Key="VeloxBgSidebarColor">#FF141414</Color>
-            <Color x:Key="VeloxBgElevatedColor">#FF1E1E22</Color>
-            <Color x:Key="VeloxCardBgColor">#FF1E1E22</Color>
-            <Color x:Key="VeloxCardHoverBgColor">#FF26262C</Color>
-            <Color x:Key="VeloxGroupedBgColor">#FF000000</Color>
-            <Color x:Key="VeloxGroupedCardBgColor">#FF1C1C1E</Color>
-            <Color x:Key="VeloxCardBorderColor">#FF303038</Color>
-            <Color x:Key="VeloxDividerColor">#FF28282E</Color>
-            <Color x:Key="VeloxInputBgColor">#FF2C2C32</Color>
-            <Color x:Key="VeloxNoticeBgColor">#FF2A2212</Color>
+            <Color x:Key="VeloxBgPrimaryColor">#FF18191D</Color>
+            <Color x:Key="VeloxBgSecondaryColor">#FF212329</Color>
+            <Color x:Key="VeloxBgSidebarColor">#00000000</Color>
+            <Color x:Key="VeloxBgElevatedColor">#FF2D3038</Color>
+            <Color x:Key="VeloxCardBgColor">#E6272930</Color>
+            <Color x:Key="VeloxCardHoverBgColor">#F22F323B</Color>
+            <Color x:Key="VeloxGroupedBgColor">#FF141519</Color>
+            <Color x:Key="VeloxGroupedCardBgColor">#E6272930</Color>
+            <Color x:Key="VeloxCardBorderColor">#FF3A3D47</Color>
+            <Color x:Key="VeloxDividerColor">#FF32353E</Color>
+            <Color x:Key="VeloxInputBgColor">#FF1F2127</Color>
+            <Color x:Key="VeloxNoticeBgColor">#FF2C2414</Color>
 
             <!-- Typography -->
-            <Color x:Key="VeloxTextPrimaryColor">#FFF5F5F7</Color>
-            <Color x:Key="VeloxTextSecondaryColor">#FFA1A1AA</Color>
-            <Color x:Key="VeloxTextTertiaryColor">#FF71717A</Color>
-            <Color x:Key="VeloxLogoSecondaryColor">#FFA1A1AA</Color>
+            <Color x:Key="VeloxTextPrimaryColor">#FFF5F7FA</Color>
+            <Color x:Key="VeloxTextSecondaryColor">#FFA8B0BC</Color>
+            <Color x:Key="VeloxTextTertiaryColor">#FF7B8391</Color>
+            <Color x:Key="VeloxLogoSecondaryColor">#FFA8B0BC</Color>
 
-            <!-- Monochrome Primary Capsule CTA & Restrained Blue Accent -->
-            <Color x:Key="VeloxAccentColor">#FFF5F5F7</Color>
-            <Color x:Key="VeloxAccentHoverColor">#FFE5E5EA</Color>
-            <Color x:Key="VeloxAccentTextColor">#FF141414</Color>
-            <Color x:Key="VeloxAccentSoftColor">#FF2C2C32</Color>
-            <Color x:Key="VeloxBlueAccentColor">#FF1677FF</Color>
-            <Color x:Key="VeloxBlueTintColor">#241677FF</Color>
+            <!-- Windows 11 Fluent Accent Blue CTA -->
+            <Color x:Key="VeloxAccentColor">#FF2563EB</Color>
+            <Color x:Key="VeloxAccentHoverColor">#FF3B82F6</Color>
+            <Color x:Key="VeloxAccentPressedColor">#FF1D4ED8</Color>
+            <Color x:Key="VeloxAccentTextColor">#FFFFFFFF</Color>
+            <Color x:Key="VeloxAccentSoftColor">#FF2E313A</Color>
+            <Color x:Key="VeloxBlueAccentColor">#FF60A5FA</Color>
+            <Color x:Key="VeloxBlueTintColor">#292563EB</Color>
 
             <!-- Soft Semantic Tones -->
             <Color x:Key="VeloxSuccessColor">#FF4ADE80</Color>
-            <Color x:Key="VeloxSuccessSoftColor">#FF142E21</Color>
+            <Color x:Key="VeloxSuccessSoftColor">#FF143022</Color>
             <Color x:Key="VeloxWarningColor">#FFFBBF24</Color>
-            <Color x:Key="VeloxWarningSoftColor">#FF2E220E</Color>
+            <Color x:Key="VeloxWarningSoftColor">#FF332610</Color>
             <Color x:Key="VeloxDangerColor">#FFFF6B6B</Color>
-            <Color x:Key="VeloxDangerSoftColor">#FF311518</Color>
+            <Color x:Key="VeloxDangerSoftColor">#FF35171A</Color>
 
             <!-- Liquid Glass HUD Tokens -->
-            <Color x:Key="VeloxGlassFloatingColor">#781E2028</Color>
-            <Color x:Key="VeloxGlassBorderColor">#26FCFCFC</Color>
-            <Color x:Key="VeloxGlassChipColor">#421C202B</Color>
-            <Color x:Key="VeloxGlassChipBorderColor">#3DFFFFFF</Color>
+            <Color x:Key="VeloxGlassFloatingColor">#8C1C1E26</Color>
+            <Color x:Key="VeloxGlassBorderColor">#2EFFFFFF</Color>
+            <Color x:Key="VeloxGlassChipColor">#521C202B</Color>
+            <Color x:Key="VeloxGlassChipBorderColor">#40FFFFFF</Color>
             <Color x:Key="VeloxOverlayScrimColor">#66000000</Color>
 
             <!-- Solid Brushes -->
@@ -76,6 +77,7 @@
 
             <SolidColorBrush x:Key="VeloxAccentBrush" Color="{StaticResource VeloxAccentColor}" />
             <SolidColorBrush x:Key="VeloxAccentHoverBrush" Color="{StaticResource VeloxAccentHoverColor}" />
+            <SolidColorBrush x:Key="VeloxAccentPressedBrush" Color="{StaticResource VeloxAccentPressedColor}" />
             <SolidColorBrush x:Key="VeloxAccentTextBrush" Color="{StaticResource VeloxAccentTextColor}" />
             <SolidColorBrush x:Key="VeloxAccentSoftBrush" Color="{StaticResource VeloxAccentSoftColor}" />
             <SolidColorBrush x:Key="VeloxBlueAccentBrush" Color="{StaticResource VeloxBlueAccentColor}" />
@@ -101,62 +103,64 @@
                           TintLuminosityOpacity="0.72"
                           FallbackColor="#D91E2028" />
 
-            <!-- Fluent NavigationView & Input Overrides -->
-            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#E6141414" />
-            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#CC141414" />
-            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#D9141414" />
-            <SolidColorBrush x:Key="TextControlBackground" Color="#FF2C2C32" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF34343C" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF2C2C32" />
-            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#00000000" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF303038" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF1677FF" />
-            <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#FF1677FF" />
+            <!-- Fluent NavigationView & Input Overrides (Transparent pane exposes real Mica) -->
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#A61D1F24" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#24FFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#FF1F2127" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF262930" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF1B1D22" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF3A3D47" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF525866" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF3B82F6" />
+            <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#FF2563EB" />
         </ResourceDictionary>
 
-        <!-- LIGHT MODE (RokBot Sand Light) -->
+        <!-- LIGHT MODE (Windows 11 Fluent Design 2 Light + Mica BaseAlt) -->
         <ResourceDictionary x:Key="Light">
-            <!-- Base & Surface Hierarchy -->
-            <Color x:Key="VeloxBgPrimaryColor">#FFFCFCFC</Color>
-            <Color x:Key="VeloxBgSecondaryColor">#FFF7F7F7</Color>
-            <Color x:Key="VeloxBgSidebarColor">#FFFCFCFC</Color>
+            <!-- Base & Surface Hierarchy: Translucent Mica canvas + Crisp Elevated White Cards -->
+            <Color x:Key="VeloxBgPrimaryColor">#FFF3F5F8</Color>
+            <Color x:Key="VeloxBgSecondaryColor">#FFF6F8FB</Color>
+            <Color x:Key="VeloxBgSidebarColor">#00000000</Color>
             <Color x:Key="VeloxBgElevatedColor">#FFFFFFFF</Color>
-            <Color x:Key="VeloxCardBgColor">#FFFFFFFF</Color>
-            <Color x:Key="VeloxCardHoverBgColor">#FFF7F7F7</Color>
-            <Color x:Key="VeloxGroupedBgColor">#FFF2F2F7</Color>
-            <Color x:Key="VeloxGroupedCardBgColor">#FFFFFFFF</Color>
-            <Color x:Key="VeloxCardBorderColor">#FFE5E5EA</Color>
-            <Color x:Key="VeloxDividerColor">#FFE8E8ED</Color>
-            <Color x:Key="VeloxInputBgColor">#FFF2F2F7</Color>
-            <Color x:Key="VeloxNoticeBgColor">#FFFFFBEB</Color>
+            <Color x:Key="VeloxCardBgColor">#FAFFFFFF</Color>
+            <Color x:Key="VeloxCardHoverBgColor">#FFFFFFFF</Color>
+            <Color x:Key="VeloxGroupedBgColor">#FFEEF2F6</Color>
+            <Color x:Key="VeloxGroupedCardBgColor">#FAFFFFFF</Color>
+            <Color x:Key="VeloxCardBorderColor">#FFDCE2EC</Color>
+            <Color x:Key="VeloxDividerColor">#FFE6EAF2</Color>
+            <Color x:Key="VeloxInputBgColor">#FFFFFFFF</Color>
+            <Color x:Key="VeloxNoticeBgColor">#FFFFF9E6</Color>
 
             <!-- Typography -->
-            <Color x:Key="VeloxTextPrimaryColor">#FF141414</Color>
-            <Color x:Key="VeloxTextSecondaryColor">#FF6E6E73</Color>
-            <Color x:Key="VeloxTextTertiaryColor">#FF8E8E93</Color>
-            <Color x:Key="VeloxLogoSecondaryColor">#FF8E8E93</Color>
+            <Color x:Key="VeloxTextPrimaryColor">#FF111827</Color>
+            <Color x:Key="VeloxTextSecondaryColor">#FF526071</Color>
+            <Color x:Key="VeloxTextTertiaryColor">#FF7B8794</Color>
+            <Color x:Key="VeloxLogoSecondaryColor">#FF64748B</Color>
 
-            <!-- Monochrome Primary Capsule CTA & Restrained Blue Accent -->
-            <Color x:Key="VeloxAccentColor">#FF141414</Color>
-            <Color x:Key="VeloxAccentHoverColor">#FF2C2C32</Color>
+            <!-- Windows 11 Fluent Accent Blue CTA (Replaces harsh monochrome black pills) -->
+            <Color x:Key="VeloxAccentColor">#FF0067C0</Color>
+            <Color x:Key="VeloxAccentHoverColor">#FF005A9E</Color>
+            <Color x:Key="VeloxAccentPressedColor">#FF004C87</Color>
             <Color x:Key="VeloxAccentTextColor">#FFFFFFFF</Color>
-            <Color x:Key="VeloxAccentSoftColor">#FFEFEFF4</Color>
-            <Color x:Key="VeloxBlueAccentColor">#FF1677FF</Color>
-            <Color x:Key="VeloxBlueTintColor">#141677FF</Color>
+            <Color x:Key="VeloxAccentSoftColor">#FFF3F6FA</Color>
+            <Color x:Key="VeloxBlueAccentColor">#FF0067C0</Color>
+            <Color x:Key="VeloxBlueTintColor">#180067C0</Color>
 
             <!-- Soft Semantic Tones -->
-            <Color x:Key="VeloxSuccessColor">#FF16A34A</Color>
-            <Color x:Key="VeloxSuccessSoftColor">#FFE6F6EF</Color>
-            <Color x:Key="VeloxWarningColor">#FFD97706</Color>
+            <Color x:Key="VeloxSuccessColor">#FF15803D</Color>
+            <Color x:Key="VeloxSuccessSoftColor">#FFE6F6EC</Color>
+            <Color x:Key="VeloxWarningColor">#FFB45309</Color>
             <Color x:Key="VeloxWarningSoftColor">#FFFEF3C7</Color>
-            <Color x:Key="VeloxDangerColor">#FFD93636</Color>
+            <Color x:Key="VeloxDangerColor">#FFDC2626</Color>
             <Color x:Key="VeloxDangerSoftColor">#FFFEE2E2</Color>
 
             <!-- Liquid Glass HUD Tokens -->
-            <Color x:Key="VeloxGlassFloatingColor">#80FFFFFF</Color>
-            <Color x:Key="VeloxGlassBorderColor">#16141414</Color>
-            <Color x:Key="VeloxGlassChipColor">#4CFFFFFF</Color>
-            <Color x:Key="VeloxGlassChipBorderColor">#7AFFFFFF</Color>
+            <Color x:Key="VeloxGlassFloatingColor">#8CFFFFFF</Color>
+            <Color x:Key="VeloxGlassBorderColor">#1F111827</Color>
+            <Color x:Key="VeloxGlassChipColor">#5CFFFFFF</Color>
+            <Color x:Key="VeloxGlassChipBorderColor">#88FFFFFF</Color>
             <Color x:Key="VeloxOverlayScrimColor">#40000000</Color>
 
             <!-- Solid Brushes -->
@@ -180,6 +184,7 @@
 
             <SolidColorBrush x:Key="VeloxAccentBrush" Color="{StaticResource VeloxAccentColor}" />
             <SolidColorBrush x:Key="VeloxAccentHoverBrush" Color="{StaticResource VeloxAccentHoverColor}" />
+            <SolidColorBrush x:Key="VeloxAccentPressedBrush" Color="{StaticResource VeloxAccentPressedColor}" />
             <SolidColorBrush x:Key="VeloxAccentTextBrush" Color="{StaticResource VeloxAccentTextColor}" />
             <SolidColorBrush x:Key="VeloxAccentSoftBrush" Color="{StaticResource VeloxAccentSoftColor}" />
             <SolidColorBrush x:Key="VeloxBlueAccentBrush" Color="{StaticResource VeloxBlueAccentColor}" />
@@ -204,28 +209,30 @@
                           TintLuminosityOpacity="0.80"
                           FallbackColor="#EBFFFFFF" />
 
-            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#E6FCFCFC" />
-            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#CCFCFCFC" />
-            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#D9FCFCFC" />
-            <SolidColorBrush x:Key="TextControlBackground" Color="#FFF2F2F7" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFEAEAF0" />
+            <!-- Real Mica Pane + Subtle Translucent Layer Content Surface -->
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#C2F4F6FA" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFAFBFD" />
             <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFFFF" />
-            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#00000000" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FFE5E5EA" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF1677FF" />
-            <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#FF1677FF" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FFD0D7E2" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF98A6B8" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF0067C0" />
+            <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#FF0067C0" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
     <!-- =========================================================================
          Corner Radii & Font Families
          ========================================================================= -->
-    <CornerRadius x:Key="VeloxRadiusXs">6</CornerRadius>
-    <CornerRadius x:Key="VeloxRadiusSm">10</CornerRadius>
-    <CornerRadius x:Key="VeloxRadiusMd">12</CornerRadius>
-    <CornerRadius x:Key="VeloxRadiusCard">16</CornerRadius>
-    <CornerRadius x:Key="VeloxRadiusSheet">20</CornerRadius>
-    <CornerRadius x:Key="VeloxRadiusPill">999</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusXs">4</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusSm">6</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusMd">8</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusSheet">16</CornerRadius>
+    <CornerRadius x:Key="VeloxRadiusPill">8</CornerRadius>
 
     <FontFamily x:Key="VeloxSansFont">Segoe UI Variable, Microsoft YaHei UI, Segoe UI</FontFamily>
     <FontFamily x:Key="VeloxMonoFont">Cascadia Mono, Consolas</FontFamily>
@@ -307,64 +314,65 @@
          RokBot SurfaceKit WinUI 3 Control Styles
          ========================================================================= -->
 
-    <!-- SandCard: 16px radius, 1px hairline border, flat clean surface (zero glow) -->
+    <!-- Fluent Elevated Layer Card: 12px radius, crisp 1px stroke, generous 22px padding -->
     <Style x:Key="VeloxSandCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource VeloxCardBgBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource VeloxCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource VeloxRadiusCard}" />
-        <Setter Property="Padding" Value="20" />
+        <Setter Property="Padding" Value="22" />
     </Style>
 
-    <!-- Borderless Soft Input Well (inputBg fill, tabular numerals) -->
+    <!-- Crisp Fluent Bordered Input (8px radius, clear border contrast, tabular numerals) -->
     <Style x:Key="VeloxSandInputStyle" TargetType="TextBox">
         <Setter Property="FontFamily" Value="{StaticResource VeloxMonoFont}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
-        <Setter Property="CornerRadius" Value="{StaticResource VeloxRadiusMd}" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Background" Value="{ThemeResource VeloxInputBgBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{ThemeResource VeloxCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{ThemeResource VeloxTextPrimaryBrush}" />
-        <Setter Property="Padding" Value="14,10,14,10" />
-        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Padding" Value="12,9,12,9" />
+        <Setter Property="MinHeight" Value="40" />
     </Style>
 
-    <!-- Primary Monochrome Capsule CTA (#F5F5F7/#141414 in Dark, #141414/#FFFFFF in Light) -->
+    <!-- Windows 11 Fluent Primary Accent Button (8px radius, crisp Accent Blue) -->
     <Style x:Key="VeloxPrimaryCapsuleButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource VeloxAccentBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource VeloxAccentTextBrush}" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="{StaticResource VeloxRadiusPill}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="FontFamily" Value="{StaticResource VeloxSansFont}" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="MinHeight" Value="42" />
-        <Setter Property="Padding" Value="22,0,22,0" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Padding" Value="20,0,20,0" />
     </Style>
 
-    <!-- Secondary Subtle Capsule Button -->
+    <!-- Windows 11 Fluent Secondary Button (8px radius, elevated stroke) -->
     <Style x:Key="VeloxSecondaryCapsuleButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{ThemeResource VeloxAccentSoftBrush}" />
+        <Setter Property="Background" Value="{ThemeResource VeloxBgElevatedBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource VeloxTextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource VeloxCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource VeloxRadiusPill}" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="FontFamily" Value="{StaticResource VeloxSansFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="MinHeight" Value="36" />
-        <Setter Property="Padding" Value="16,0,16,0" />
+        <Setter Property="Padding" Value="14,0,14,0" />
     </Style>
 
-    <!-- CircleIconButton (36x36, radius 18, hairline border) -->
+    <!-- Fluent Subtle Icon Tile Button (34x34, 8px radius, crisp stroke) -->
     <Style x:Key="VeloxCircleIconButtonStyle" TargetType="Button">
-        <Setter Property="Width" Value="36" />
-        <Setter Property="Height" Value="36" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="18" />
-        <Setter Property="Background" Value="{ThemeResource VeloxInputBgBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{ThemeResource VeloxBgElevatedBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource VeloxTextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource VeloxCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -388,8 +396,10 @@
 
     <!-- Segmented Control Pill Track & Item -->
     <Style x:Key="VeloxSegmentTrackStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource VeloxInputBgBrush}" />
-        <Setter Property="CornerRadius" Value="{StaticResource VeloxRadiusMd}" />
+        <Setter Property="Background" Value="{ThemeResource VeloxGroupedBgBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource VeloxDividerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="3" />
     </Style>
 
@@ -397,12 +407,12 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{ThemeResource VeloxTextSecondaryBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="FontFamily" Value="{StaticResource VeloxSansFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Padding" Value="10,4,10,4" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="12,4,12,4" />
     </Style>
 
     <!-- HUD Compact Action Chip (Liquid Glass) -->

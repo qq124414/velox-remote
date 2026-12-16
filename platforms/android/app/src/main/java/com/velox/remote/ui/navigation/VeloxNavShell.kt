@@ -407,29 +407,6 @@ private fun ExpandedNavigationSidebar(
                 }
             }
         }
-
-        // Minimal bottom status indicator (no cluttered port/ID box)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(if (identity.hostRunning) colors.success else colors.textTertiary),
-            )
-            Text(
-                text = stringResource(
-                    if (identity.hostRunning) R.string.sidebar_host_ready else R.string.sidebar_host_standby,
-                ),
-                style = VeloxTheme.typography.bodySecondary,
-                color = colors.textSecondary,
-            )
-        }
     }
 }
 

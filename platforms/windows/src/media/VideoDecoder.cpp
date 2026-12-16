@@ -74,6 +74,7 @@ HRESULT VideoDecoder::Initialize(ID3D11Device* d3d_device, DecodedCallback callb
     mf_started_ = true;
 
     device_ = d3d_device;
+    device_->GetImmediateContext(&device_ctx_);
     callback_ = std::move(callback);
 
     hr = MFCreateDXGIDeviceManager(&mf_reset_token_, &dxgi_manager_);
@@ -143,7 +144,11 @@ void VideoDecoder::Shutdown() {
     }
 
     ReleaseDecoderObjects();
+    cpu_upload_tex_.reset();
+    cpu_upload_w_ = 0;
+    cpu_upload_h_ = 0;
     dxgi_manager_.reset();
+    device_ctx_.reset();
     device_.reset();
 
     if (mf_started_) {
@@ -157,6 +162,10 @@ void VideoDecoder::ReleaseDecoderObjects() noexcept {
         mf_decoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
         mf_decoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
     }
+    mf_event_gen_.reset();
+    mf_is_async_ = false;
+    mf_need_input_count_ = 0;
+    use_cpu_upload_ = false;
     codec_api_.reset();
     mf_decoder_.reset();
     configured_width_ = 0;
@@ -187,31 +196,56 @@ HRESULT VideoDecoder::EnsureDecoderConfigured(VideoCodec codec, uint32_t width, 
     }
 
     wil::com_ptr<IMFTransform> chosen;
+    wil::com_ptr<IMFTransform> cpu_fallback;
+    bool chosen_is_async = false;
+    bool fallback_is_async = false;
     for (UINT32 i = 0; i < count; ++i) {
         wil::com_ptr<IMFActivate> act;
         act.attach(raw_activates[i]);
         if (!chosen && act) {
             wil::com_ptr<IMFTransform> candidate;
             if (SUCCEEDED(act->ActivateObject(IID_PPV_ARGS(&candidate))) && candidate) {
+                UINT32 async_flag = 0;
                 wil::com_ptr<IMFAttributes> attrs;
                 if (SUCCEEDED(candidate->GetAttributes(&attrs)) && attrs) {
-                    attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
+                    attrs->GetUINT32(MF_TRANSFORM_ASYNC, &async_flag);
+                    if (async_flag != 0) {
+                        attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
+                    }
                     attrs->SetUINT32(MF_LOW_LATENCY, TRUE);
                     attrs->SetUINT32(MF_SA_D3D11_AWARE, TRUE);
                 }
                 if (SUCCEEDED(candidate->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER,
                                                         reinterpret_cast<ULONG_PTR>(dxgi_manager_.get())))) {
                     chosen = std::move(candidate);
+                    chosen_is_async = (async_flag != 0);
+                } else if (!cpu_fallback) {
+                    cpu_fallback = std::move(candidate);
+                    fallback_is_async = (async_flag != 0);
                 }
             }
         }
     }
     CoTaskMemFree(raw_activates);
 
-    if (!chosen) {
+    if (chosen) {
+        mf_decoder_ = std::move(chosen);
+        mf_is_async_ = chosen_is_async;
+        use_cpu_upload_ = false;
+    } else if (cpu_fallback) {
+        mf_decoder_ = std::move(cpu_fallback);
+        mf_is_async_ = fallback_is_async;
+        use_cpu_upload_ = true;
+    } else {
         return E_FAIL;
     }
-    mf_decoder_ = std::move(chosen);
+    mf_need_input_count_ = 0;
+    if (mf_is_async_) {
+        mf_event_gen_ = mf_decoder_.try_query<IMFMediaEventGenerator>();
+        if (!mf_event_gen_) {
+            mf_is_async_ = false;
+        }
+    }
 
     // Enable hardware low-latency decode (zero picture reorder delay)
     codec_api_ = mf_decoder_.try_query<ICodecAPI>();
@@ -356,6 +390,65 @@ HRESULT VideoDecoder::DecodeSingleUnit(const QueuedAccessUnit& unit) {
     }
 
     const double t0 = unit.enqueue_ms > 0.0 ? unit.enqueue_ms : NowMs();
+
+    // Async Hardware MFTs (Microsoft HEVC / Intel / AMD / NVIDIA) require IMFMediaEventGenerator pumping.
+    if (mf_is_async_ && mf_event_gen_) {
+        for (int spin = 0; spin < 16 && mf_need_input_count_ == 0; ++spin) {
+            wil::com_ptr<IMFMediaEvent> ev;
+            hr = mf_event_gen_->GetEvent(0, &ev);
+            if (FAILED(hr) || !ev) return hr;
+            MediaEventType ev_type = MEUnknown;
+            ev->GetType(&ev_type);
+            if (ev_type == METransformNeedInput) {
+                ++mf_need_input_count_;
+            } else if (ev_type == METransformHaveOutput) {
+                HRESULT out_hr = S_OK;
+                DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr);
+            } else if (ev_type == METransformStreamChange) {
+                (void)NegotiateOutputType(unit.vx_flags);
+            } else if (ev_type == MEError) {
+                ReleaseDecoderObjects();
+                return E_FAIL;
+            }
+        }
+        if (mf_need_input_count_ == 0) {
+            return MF_E_NOTACCEPTING;
+        }
+        --mf_need_input_count_;
+        hr = mf_decoder_->ProcessInput(0, in_sample.get(), 0);
+        if (FAILED(hr)) return hr;
+
+        bool got_output = false;
+        for (int spin = 0; spin < 12; ++spin) {
+            const DWORD flags = (spin == 0 && !got_output && mf_need_input_count_ == 0) ? 0u : MF_EVENT_FLAG_NO_WAIT;
+            wil::com_ptr<IMFMediaEvent> ev;
+            hr = mf_event_gen_->GetEvent(flags, &ev);
+            if (hr == MF_E_NO_EVENTS_AVAILABLE) {
+                break;
+            }
+            if (FAILED(hr) || !ev) {
+                break;
+            }
+            MediaEventType ev_type = MEUnknown;
+            ev->GetType(&ev_type);
+            if (ev_type == METransformHaveOutput) {
+                HRESULT out_hr = S_OK;
+                if (DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr)) {
+                    got_output = true;
+                }
+            } else if (ev_type == METransformStreamChange) {
+                (void)NegotiateOutputType(unit.vx_flags);
+            } else if (ev_type == METransformNeedInput) {
+                ++mf_need_input_count_;
+            } else if (ev_type == MEError) {
+                ReleaseDecoderObjects();
+                return E_FAIL;
+            }
+        }
+        return S_OK;
+    }
+
+    // Synchronous MFT fast path
     hr = mf_decoder_->ProcessInput(0, in_sample.get(), 0);
     if (hr == MF_E_NOTACCEPTING) {
         DrainOutputSamples(unit.pts_us, unit.vx_flags, t0);
@@ -367,82 +460,147 @@ HRESULT VideoDecoder::DecodeSingleUnit(const QueuedAccessUnit& unit) {
     return S_OK;
 }
 
+bool VideoDecoder::DrainOneOutputSample(uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms, HRESULT& out_hr) {
+    out_hr = E_UNEXPECTED;
+    if (!mf_decoder_) return false;
+
+    MFT_OUTPUT_DATA_BUFFER out_buf{};
+    out_buf.dwStreamID = 0;
+    wil::com_ptr<IMFSample> alloc_sample;
+    if (!output_provides_samples_) {
+        out_hr = MFCreateSample(&alloc_sample);
+        if (FAILED(out_hr)) return false;
+        MFT_OUTPUT_STREAM_INFO info{};
+        if (SUCCEEDED(mf_decoder_->GetOutputStreamInfo(0, &info)) && info.cbSize > 0) {
+            wil::com_ptr<IMFMediaBuffer> mem_buf;
+            if (SUCCEEDED(MFCreateMemoryBuffer(info.cbSize, &mem_buf))) {
+                alloc_sample->AddBuffer(mem_buf.get());
+            }
+        }
+        out_buf.pSample = alloc_sample.get();
+    }
+
+    DWORD status = 0;
+    out_hr = mf_decoder_->ProcessOutput(0, 1, &out_buf, &status);
+    wil::com_ptr<IMFCollection> events_guard;
+    events_guard.attach(out_buf.pEvents);
+    wil::com_ptr<IMFSample> owned_sample;
+    if (output_provides_samples_ && out_buf.pSample) {
+        owned_sample.attach(out_buf.pSample);
+    }
+
+    if (out_hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+        (void)NegotiateOutputType(vx_flags);
+        return false;
+    }
+    if (FAILED(out_hr)) {
+        return false;
+    }
+
+    IMFSample* sample = output_provides_samples_ ? owned_sample.get() : alloc_sample.get();
+    if (sample && callback_) {
+        EmitDecodedSample(sample, fallback_pts_us, vx_flags, start_ms);
+        return true;
+    }
+    return false;
+}
+
+void VideoDecoder::EmitDecodedSample(IMFSample* sample, uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms) {
+    wil::com_ptr<IMFMediaBuffer> media_buf;
+    if (FAILED(sample->GetBufferByIndex(0, &media_buf)) || !media_buf) {
+        return;
+    }
+
+    wil::com_ptr<ID3D11Texture2D> gpu_tex;
+    UINT subresource_idx = 0;
+    uint32_t tex_w = configured_width_;
+    uint32_t tex_h = configured_height_;
+    DXGI_FORMAT tex_fmt = negotiated_output_format_;
+
+    if (auto dxgi_buf = media_buf.try_query<IMFDXGIBuffer>()) {
+        if (FAILED(dxgi_buf->GetResource(IID_PPV_ARGS(&gpu_tex))) || !gpu_tex) {
+            return;
+        }
+        dxgi_buf->GetSubresourceIndex(&subresource_idx);
+        D3D11_TEXTURE2D_DESC tex_desc{};
+        gpu_tex->GetDesc(&tex_desc);
+        tex_w = configured_width_ > 0 ? std::min(configured_width_, tex_desc.Width) : tex_desc.Width;
+        tex_h = configured_height_ > 0 ? std::min(configured_height_, tex_desc.Height) : tex_desc.Height;
+        if (tex_desc.Format != DXGI_FORMAT_UNKNOWN) {
+            tex_fmt = tex_desc.Format;
+        }
+    } else if (device_ && device_ctx_ && configured_width_ >= 2 && configured_height_ >= 2) {
+        // CPU-buffer MFT fallback: upload NV12 planes to a reusable D3D11 texture so video still paints.
+        const uint32_t up_w = configured_width_ & ~1u;
+        const uint32_t up_h = configured_height_ & ~1u;
+        if (!cpu_upload_tex_ || cpu_upload_w_ != up_w || cpu_upload_h_ != up_h) {
+            cpu_upload_tex_.reset();
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = up_w;
+            desc.Height = up_h;
+            desc.MipLevels = 1;
+            desc.ArraySize = 1;
+            desc.Format = DXGI_FORMAT_NV12;
+            desc.SampleDesc.Count = 1;
+            desc.Usage = D3D11_USAGE_DEFAULT;
+            desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            if (FAILED(device_->CreateTexture2D(&desc, nullptr, &cpu_upload_tex_))) {
+                return;
+            }
+            cpu_upload_w_ = up_w;
+            cpu_upload_h_ = up_h;
+        }
+
+        BYTE* src_ptr = nullptr;
+        DWORD cur_len = 0;
+        const size_t min_nv12_bytes = static_cast<size_t>(up_w) * up_h * 3 / 2;
+        if (SUCCEEDED(media_buf->Lock(&src_ptr, nullptr, &cur_len)) && src_ptr && cur_len >= min_nv12_bytes) {
+            device_ctx_->UpdateSubresource(cpu_upload_tex_.get(), 0, nullptr, src_ptr, up_w, 0);
+            media_buf->Unlock();
+            gpu_tex = cpu_upload_tex_;
+            subresource_idx = 0;
+            tex_w = up_w;
+            tex_h = up_h;
+            tex_fmt = DXGI_FORMAT_NV12;
+        } else {
+            if (src_ptr) media_buf->Unlock();
+            return;
+        }
+    } else {
+        return;
+    }
+
+    LONGLONG sample_time_100ns = 0;
+    const uint64_t pts_us = SUCCEEDED(sample->GetSampleTime(&sample_time_100ns))
+                                ? static_cast<uint64_t>(std::max<LONGLONG>(0, sample_time_100ns) / 10LL)
+                                : fallback_pts_us;
+
+    const float decode_ms = static_cast<float>(std::max(0.0, NowMs() - start_ms));
+    last_decode_ms_.store(decode_ms, std::memory_order_relaxed);
+
+    DecodedVideoFrame frame{};
+    frame.texture = std::move(gpu_tex);
+    frame.subresource_index = subresource_idx;
+    frame.width = tex_w;
+    frame.height = tex_h;
+    frame.format = tex_fmt;
+    frame.pts_us = pts_us;
+    frame.vx_flags = vx_flags;
+    frame.decode_latency_ms = decode_ms;
+    callback_(frame);
+}
+
 void VideoDecoder::DrainOutputSamples(uint64_t fallback_pts_us, uint32_t vx_flags, double start_ms) {
     if (!mf_decoder_) return;
-
     for (;;) {
-        MFT_OUTPUT_DATA_BUFFER out_buf{};
-        out_buf.dwStreamID = 0;
-        wil::com_ptr<IMFSample> alloc_sample;
-        if (!output_provides_samples_) {
-            if (FAILED(MFCreateSample(&alloc_sample))) {
-                break;
-            }
-            out_buf.pSample = alloc_sample.get();
-        }
-
-        DWORD status = 0;
-        const HRESULT hr = mf_decoder_->ProcessOutput(0, 1, &out_buf, &status);
-        wil::com_ptr<IMFCollection> events_guard;
-        events_guard.attach(out_buf.pEvents);
-        wil::com_ptr<IMFSample> owned_sample;
-        if (output_provides_samples_ && out_buf.pSample) {
-            owned_sample.attach(out_buf.pSample);
-        }
-
+        HRESULT hr = S_OK;
+        DrainOneOutputSample(fallback_pts_us, vx_flags, start_ms, hr);
         if (hr == MF_E_TRANSFORM_STREAM_CHANGE) {
-            if (SUCCEEDED(NegotiateOutputType(vx_flags))) {
-                continue;
-            }
-            break;
+            continue;
         }
         if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT || FAILED(hr)) {
             break;
         }
-
-        IMFSample* sample = output_provides_samples_ ? owned_sample.get() : alloc_sample.get();
-        if (!sample || !callback_) {
-            continue;
-        }
-
-        wil::com_ptr<IMFMediaBuffer> media_buf;
-        if (FAILED(sample->GetBufferByIndex(0, &media_buf)) || !media_buf) {
-            continue;
-        }
-
-        auto dxgi_buf = media_buf.try_query<IMFDXGIBuffer>();
-        if (!dxgi_buf) {
-            continue;
-        }
-
-        wil::com_ptr<ID3D11Texture2D> gpu_tex;
-        UINT subresource_idx = 0;
-        if (FAILED(dxgi_buf->GetResource(IID_PPV_ARGS(&gpu_tex))) || !gpu_tex) {
-            continue;
-        }
-        dxgi_buf->GetSubresourceIndex(&subresource_idx);
-
-        D3D11_TEXTURE2D_DESC tex_desc{};
-        gpu_tex->GetDesc(&tex_desc);
-
-        LONGLONG sample_time_100ns = 0;
-        const uint64_t pts_us = SUCCEEDED(sample->GetSampleTime(&sample_time_100ns))
-                                    ? static_cast<uint64_t>(std::max<LONGLONG>(0, sample_time_100ns) / 10LL)
-                                    : fallback_pts_us;
-
-        const float decode_ms = static_cast<float>(std::max(0.0, NowMs() - start_ms));
-        last_decode_ms_.store(decode_ms, std::memory_order_relaxed);
-
-        DecodedVideoFrame frame{};
-        frame.texture = std::move(gpu_tex);
-        frame.subresource_index = subresource_idx;
-        frame.width = configured_width_ > 0 ? std::min(configured_width_, tex_desc.Width) : tex_desc.Width;
-        frame.height = configured_height_ > 0 ? std::min(configured_height_, tex_desc.Height) : tex_desc.Height;
-        frame.format = tex_desc.Format != DXGI_FORMAT_UNKNOWN ? tex_desc.Format : negotiated_output_format_;
-        frame.pts_us = pts_us;
-        frame.vx_flags = vx_flags;
-        frame.decode_latency_ms = decode_ms;
-        callback_(frame);
     }
 }
 
@@ -467,6 +625,8 @@ void VideoDecoder::DecodeWorkerLoop() {
             if (flush_requested_.exchange(false, std::memory_order_acq_rel)) {
                 if (mf_decoder_) {
                     mf_decoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+                    mf_need_input_count_ = 0;
+                    mf_decoder_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
                 }
                 continue;
             }

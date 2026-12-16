@@ -67,6 +67,7 @@ namespace winrt::VeloxRemote::implementation
     void StreamPage::ActivateStream(winrt::hstring const& peerDisplayName)
     {
         stream_active_ = true;
+        zero_fps_ticks_ = 0;
         last_host_cursor_captured_ = false;
         auto& state = ::VeloxRemote::VeloxAppState::Instance();
 
@@ -140,6 +141,10 @@ namespace winrt::VeloxRemote::implementation
         if (SUCCEEDED(hr))
         {
             swapchain_initialized_ = true;
+            if (auto* bridge = ::VeloxRemote::VeloxAppState::Instance().Bridge(); bridge && bridge->is_valid())
+            {
+                bridge->request_keyframe();
+            }
         }
     }
 
@@ -674,6 +679,22 @@ namespace winrt::VeloxRemote::implementation
             return;
         }
         auto const t = bridge->get_telemetry();
+
+        if (stream_active_ && swapchain_initialized_)
+        {
+            if (t.current_fps < 0.5f)
+            {
+                ++zero_fps_ticks_;
+                if (zero_fps_ticks_ == 1u || (zero_fps_ticks_ % 3u) == 0u)
+                {
+                    bridge->request_keyframe();
+                }
+            }
+            else
+            {
+                zero_fps_ticks_ = 0;
+            }
+        }
 
         // Auto-toggle FPS relative mouse capture when host reports game cursor capture state
         if (state.Preferences().auto_mouse_lock && !FloatingHud().IsExpanded())

@@ -97,7 +97,10 @@ public final class VideoToolboxEncoder: @unchecked Sendable {
     private var forceNextKeyframe: Bool = true
     private var enginePtr: OpaquePointer?
     private var firstPtsSeconds: Double?
+    private var lastPtsUs: UInt64 = 0
     private var frameCounter: UInt64 = 0
+    private var lastCapturedFrame: CapturedVideoFrame?
+    private var lastEncodedWallSeconds: Double = 0
 
     // Reusable Annex-B scratch buffer accessed exclusively on `encodeQueue` / VT callback.
     private let callbackLock = NSLock()
@@ -144,10 +147,33 @@ public final class VideoToolboxEncoder: @unchecked Sendable {
     }
 
     /// Forces the next encoded frame to be an IDR keyframe (e.g. in response to PLI `on_request_keyframe`).
+    /// If the desktop screen is static (ScreenCaptureKit is idle), immediately re-encodes the last cached
+    /// `CVPixelBuffer` so newly connected clients never stare at a black screen waiting for mouse movement.
     public func requestKeyframe() {
         stateLock.lock()
         forceNextKeyframe = true
         stateLock.unlock()
+
+        encodeQueue.async { [weak self] in
+            guard let self = self,
+                  let cached = self.lastCapturedFrame else { return }
+            let now = CACurrentMediaTime()
+            // Avoid double-encoding if a live frame was just encoded < 25ms ago, unless forced first frame.
+            if self.lastEncodedWallSeconds > 0 && (now - self.lastEncodedWallSeconds) < 0.025 {
+                return
+            }
+            let synthetic = CapturedVideoFrame(
+                pixelBuffer: cached.pixelBuffer,
+                presentationTimeStamp: .invalid,
+                duration: cached.duration,
+                captureTimestampSeconds: now,
+                width: cached.width,
+                height: cached.height,
+                yuv444: cached.yuv444,
+                hdr: cached.hdr
+            )
+            self.encodeOnQueue(frame: synthetic)
+        }
     }
 
     /// Live ABR bitrate & target FPS adjustment without recreating the compression session.
@@ -171,9 +197,11 @@ public final class VideoToolboxEncoder: @unchecked Sendable {
 
     public func invalidate() {
         if DispatchQueue.getSpecific(key: Self.queueKey) != nil {
+            lastCapturedFrame = nil
             teardownSessionOnQueue()
         } else {
             encodeQueue.sync {
+                self.lastCapturedFrame = nil
                 self.teardownSessionOnQueue()
             }
         }
@@ -192,6 +220,9 @@ public final class VideoToolboxEncoder: @unchecked Sendable {
     }
 
     private func encodeOnQueue(frame: CapturedVideoFrame) {
+        lastCapturedFrame = frame
+        lastEncodedWallSeconds = CACurrentMediaTime()
+
         let evenW = max(320, frame.width & ~1)
         let evenH = max(240, frame.height & ~1)
 
@@ -229,7 +260,11 @@ public final class VideoToolboxEncoder: @unchecked Sendable {
             firstPtsSeconds = ptsSeconds
         }
         let relSec = max(0.0, ptsSeconds - (firstPtsSeconds ?? ptsSeconds))
-        let ptsUs = UInt64((relSec * 1_000_000.0).rounded())
+        var ptsUs = UInt64((relSec * 1_000_000.0).rounded())
+        if frameCounter > 0 && ptsUs <= lastPtsUs {
+            ptsUs = lastPtsUs + 16_667
+        }
+        lastPtsUs = ptsUs
         let cmPts = CMTime(value: CMTimeValue(ptsUs), timescale: 1_000_000)
         let cmDuration = frame.duration.isValid && frame.duration.isNumeric
             ? frame.duration

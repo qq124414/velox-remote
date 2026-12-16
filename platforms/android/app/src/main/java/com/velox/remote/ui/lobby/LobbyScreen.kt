@@ -154,23 +154,7 @@ fun LobbyScreen(
             }
         }
 
-        // Section 1: Allow Control of This Device (Local Device ID & Passcode)
-        item(span = { GridItemSpan(maxLineSpan) }, key = "allow_control_card") {
-            LocalIdentitySandCard(
-                identity = identity,
-                isPinVisible = isPinVisible,
-                pinRefreshSpinCount = uiState.pinRefreshSpinCount,
-                idCopiedRecently = uiState.idCopiedRecently,
-                isCompact = isCompact,
-                onCopyId = { copyDeviceId(identity.deviceId) },
-                onToggleHostReady = viewModel::onToggleHostReady,
-                onTogglePinVisibility = { viewModel.onTogglePinVisibility(isPinVisible) },
-                onRefreshPin = viewModel::onRefreshPin,
-                onEditCustomPin = viewModel::onOpenCustomPinDialog,
-            )
-        }
-
-        // Section 2: Control a Remote Device (Quick Connect Bar)
+        // Control a Remote Device (Quick Connect Bar — Mobile is Controller-Only)
         item(span = { GridItemSpan(maxLineSpan) }, key = "remote_connect_card") {
             RemoteConnectSandCard(
                 targetInput = uiState.targetInput,
@@ -181,7 +165,6 @@ fun LobbyScreen(
                 onTargetChanged = viewModel::onTargetChanged,
                 onPinChanged = viewModel::onPinChanged,
                 onConnectClick = viewModel::onQuickConnect,
-                onLoopbackClick = viewModel::onStartLoopback,
             )
         }
 
@@ -512,27 +495,15 @@ private fun RemoteConnectSandCard(
     onTargetChanged: (String) -> Unit,
     onPinChanged: (String) -> Unit,
     onConnectClick: () -> Unit,
-    onLoopbackClick: () -> Unit,
 ) {
     val colors = VeloxTheme.colors
     VeloxSandCard {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.lobby_section_control_remote),
-                    style = VeloxTheme.typography.titleSection,
-                    color = colors.textPrimary,
-                )
-                VeloxSecondaryCapsuleButton(
-                    text = stringResource(R.string.lobby_action_loopback),
-                    onClick = onLoopbackClick,
-                    height = 32.dp,
-                )
-            }
+            Text(
+                text = stringResource(R.string.lobby_section_control_remote),
+                style = VeloxTheme.typography.titleSection,
+                color = colors.textPrimary,
+            )
 
             if (isCompact) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

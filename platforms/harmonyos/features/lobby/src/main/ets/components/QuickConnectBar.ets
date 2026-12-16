@@ -32,7 +32,6 @@ export struct QuickConnectBar {
 
   onConnect: (target: string, pin: string) => void = () => {};
   onCancelConnect: () => void = () => {};
-  onStartLoopback: () => void = () => {};
 
   @State private targetFocused: boolean = false;
   @State private pinFocused: boolean = false;
@@ -139,15 +138,6 @@ export struct QuickConnectBar {
           .fontWeight(FontWeight.Medium)
           .fontColor(VeloxColor.textPrimary)
           .layoutWeight(1)
-
-        VeloxSecondaryCapsuleButton({
-          label: this.t('lobby.loopback_btn'),
-          buttonHeight: 32,
-          fontSizeVal: 12,
-          onTap: () => {
-            this.onStartLoopback();
-          }
-        })
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)

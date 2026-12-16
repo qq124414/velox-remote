@@ -13,8 +13,8 @@ pub const MDNS_SERVICE_TYPE: &str = "_velox-remote._udp.local.";
 /// Maximum UDP/QUIC datagram size to stay strictly below IPv6/PPPoE/VPN MTU limits.
 pub const MAX_DATAGRAM_MTU: usize = 1320;
 
-/// Default maximum payload per RS-FEC shard (40B header + 1240B payload = 1280B <= 1320B).
-pub const DEFAULT_MAX_SHARD_PAYLOAD: usize = 1240;
+/// Default maximum payload per RS-FEC shard (40B header + 1120B payload = 1160B <= 1168B min QUIC datagram).
+pub const DEFAULT_MAX_SHARD_PAYLOAD: usize = 1120;
 
 /// Maximum safe single control message payload (16 MiB).
 pub const MAX_CONTROL_MESSAGE_BYTES: usize = 16 * 1024 * 1024;

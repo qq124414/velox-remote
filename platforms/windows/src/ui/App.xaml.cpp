@@ -54,6 +54,18 @@ int WINAPI wWinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, PWSTR 
         return velox::service::VeloxService::RunCommandLine(argc, argv.get());
     }
 
+    // Enforce single interactive UI instance so two copies never fight over UDP 47989 / identity.
+    wil::unique_mutex singleInstanceMutex(CreateMutexW(nullptr, FALSE, L"Local\\VeloxRemoteUI_SingleInstance"));
+    if (singleInstanceMutex && GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+        if (HWND existing = FindWindowW(nullptr, L"Velox Remote"))
+        {
+            ShowWindow(existing, SW_RESTORE);
+            SetForegroundWindow(existing);
+        }
+        return 0;
+    }
+
     winrt::init_apartment(winrt::apartment_type::single_threaded);
 
 #if !defined(VELOX_WINAPPSDK_SELF_CONTAINED)

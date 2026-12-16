@@ -41,7 +41,8 @@ pub fn bind_dual_stack_udp(bind_addr: SocketAddr, target_buf_bytes: usize) -> Re
 
 fn create_v6_socket(v6: std::net::SocketAddrV6, dual_stack: bool) -> std::io::Result<Socket> {
     let sock = Socket::new(Domain::IPV6, Type::DGRAM, Some(Protocol::UDP))?;
-    let _ = sock.set_reuse_address(true);
+    // Do NOT set SO_REUSEADDR on UDP host sockets: on Windows it allows two processes
+    // (e.g. background service + UI) to bind the same port simultaneously and silently hijack packets.
     if dual_stack && v6.ip().is_unspecified() {
         let _ = sock.set_only_v6(false);
     }
@@ -51,7 +52,6 @@ fn create_v6_socket(v6: std::net::SocketAddrV6, dual_stack: bool) -> std::io::Re
 
 fn create_v4_socket(v4: SocketAddr) -> std::io::Result<Socket> {
     let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
-    let _ = sock.set_reuse_address(true);
     sock.bind(&v4.into())?;
     Ok(sock)
 }

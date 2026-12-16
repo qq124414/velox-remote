@@ -271,11 +271,18 @@ void VxAvCodecDecoder::PushEncodedFrame(const uint8_t* data, size_t len, uint32_
     bool requestPli = false;
     {
         std::lock_guard<std::mutex> lock(stateMutex_);
-        if (frameQueue_.size() >= kMaxPendingFrames) {
-            // Drop oldest queued frame to enforce strict low-latency glass-to-glass budget.
-            const bool droppedKey = (frameQueue_.front().flags & VX_FRAME_KEYFRAME) != 0;
+        const bool incomingKey = (flags & VX_FRAME_KEYFRAME) != 0;
+        if (incomingKey && frameQueue_.size() >= kMaxPendingFrames) {
+            // Keep the freshest IDR keyframe cleanly by discarding older queued frames.
+            frameQueue_.clear();
+        } else if (frameQueue_.size() >= kMaxPendingFrames) {
+            const bool frontIsKey = (frameQueue_.front().flags & VX_FRAME_KEYFRAME) != 0;
+            if (frontIsKey && (decoder_ == nullptr || needReconfigure_.load(std::memory_order_acquire))) {
+                // Never evict the pending initial IDR keyframe while OH_VideoDecoder is configuring!
+                return;
+            }
             frameQueue_.pop_front();
-            if (droppedKey) {
+            if (frontIsKey) {
                 waitingForKeyframe_.store(true, std::memory_order_release);
                 requestPli = true;
             }
@@ -423,103 +430,134 @@ bool VxAvCodecDecoder::ConfigureDecoderLocked(VideoCodecKind codec, uint32_t wid
     }
 
     const char* mime = CodecMime(codec);
-    OH_AVCodec* dec = nullptr;
 
-    // Prefer hardware-accelerated decoder explicitly via OH_AVCodec_GetCapabilityByCategory.
-    OH_AVCapability* capability = OH_AVCodec_GetCapabilityByCategory(mime, false, HARDWARE);
-    if (capability != nullptr) {
-        const char* codecName = OH_AVCapability_GetName(capability);
-        if (codecName != nullptr && codecName[0] != '\0') {
-            dec = OH_VideoDecoder_CreateByName(codecName);
-            OH_LOG_INFO(LOG_APP, "Creating hardware OH_VideoDecoder: %{public}s", codecName);
+    auto createAndStart = [&](bool preferHardware, bool enableLowLatency, bool includeColorMeta) -> OH_AVCodec* {
+        OH_AVCodec* dec = nullptr;
+        if (preferHardware) {
+            OH_AVCapability* capability = OH_AVCodec_GetCapabilityByCategory(mime, false, HARDWARE);
+            if (capability != nullptr) {
+                const char* codecName = OH_AVCapability_GetName(capability);
+                if (codecName != nullptr && codecName[0] != '\0') {
+                    dec = OH_VideoDecoder_CreateByName(codecName);
+                    OH_LOG_INFO(LOG_APP, "Creating hardware OH_VideoDecoder: %{public}s", codecName);
+                }
+            }
         }
-    }
-    if (dec == nullptr) {
-        dec = OH_VideoDecoder_CreateByMime(mime);
-        OH_LOG_INFO(LOG_APP, "Creating OH_VideoDecoder by mime: %{public}s", mime);
-    }
-    if (dec == nullptr) {
-        OH_LOG_ERROR(LOG_APP, "Failed to create OH_VideoDecoder for %{public}s", mime);
-        return false;
-    }
-
-    OH_AVCodecCallback cb{};
-    cb.onError = &VxAvCodecDecoder::OnCodecErrorCB;
-    cb.onStreamChanged = &VxAvCodecDecoder::OnStreamChangedCB;
-    cb.onNeedInputBuffer = &VxAvCodecDecoder::OnNeedInputBufferCB;
-    cb.onNewOutputBuffer = &VxAvCodecDecoder::OnNewOutputBufferCB;
-
-    int32_t ret = OH_VideoDecoder_RegisterCallback(dec, cb, this);
-    if (ret != AV_ERR_OK) {
-        OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_RegisterCallback failed: %{public}d", ret);
-        OH_VideoDecoder_Destroy(dec);
-        return false;
-    }
-
-    OH_AVFormat* fmt = OH_AVFormat_Create();
-    OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_WIDTH, static_cast<int32_t>(width));
-    OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_HEIGHT, static_cast<int32_t>(height));
-    OH_AVFormat_SetDoubleValue(fmt, OH_MD_KEY_FRAME_RATE, kDefaultTargetFps);
-
-    // Enable mandatory HarmonyOS NEXT API 12 low-latency hardware decode mode.
-    const bool lowLatencySet =
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_VIDEO_ENABLE_LOW_LATENCY, 1);
-
-    if (hdrMode == HdrMode::Hdr10 || hdrMode == HdrMode::HdrVivid) {
-        if (codec == VideoCodecKind::Hevc) {
-            OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_PROFILE, HEVC_PROFILE_MAIN_10);
+        if (dec == nullptr) {
+            dec = OH_VideoDecoder_CreateByMime(mime);
+            OH_LOG_INFO(LOG_APP, "Creating OH_VideoDecoder by mime: %{public}s", mime);
         }
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_COLOR_PRIMARIES, COLOR_PRIMARY_BT2020);
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_TRANSFER_CHARACTERISTICS,
-                                TRANSFER_CHARACTERISTIC_PQ);
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_MATRIX_COEFFICIENTS,
-                                MATRIX_COEFFICIENT_BT2020_NCL);
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_RANGE_FLAG, 0);
+        if (dec == nullptr) {
+            OH_LOG_ERROR(LOG_APP, "Failed to create OH_VideoDecoder for %{public}s", mime);
+            return nullptr;
+        }
+
+        OH_AVCodecCallback cb{};
+        cb.onError = &VxAvCodecDecoder::OnCodecErrorCB;
+        cb.onStreamChanged = &VxAvCodecDecoder::OnStreamChangedCB;
+        cb.onNeedInputBuffer = &VxAvCodecDecoder::OnNeedInputBufferCB;
+        cb.onNewOutputBuffer = &VxAvCodecDecoder::OnNewOutputBufferCB;
+
+        int32_t ret = OH_VideoDecoder_RegisterCallback(dec, cb, this);
+        if (ret != AV_ERR_OK) {
+            OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_RegisterCallback failed: %{public}d", ret);
+            OH_VideoDecoder_Destroy(dec);
+            return nullptr;
+        }
+
+        OH_AVFormat* fmt = OH_AVFormat_Create();
+        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_WIDTH, static_cast<int32_t>(width));
+        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_HEIGHT, static_cast<int32_t>(height));
+        OH_AVFormat_SetDoubleValue(fmt, OH_MD_KEY_FRAME_RATE, kDefaultTargetFps);
+
+        if (enableLowLatency) {
+            OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_VIDEO_ENABLE_LOW_LATENCY, 1);
+        }
+
+        if (includeColorMeta) {
+            if (hdrMode == HdrMode::Hdr10 || hdrMode == HdrMode::HdrVivid) {
+                if (codec == VideoCodecKind::Hevc) {
+                    OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_PROFILE, HEVC_PROFILE_MAIN_10);
+                }
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_COLOR_PRIMARIES, COLOR_PRIMARY_BT2020);
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_TRANSFER_CHARACTERISTICS,
+                                        TRANSFER_CHARACTERISTIC_PQ);
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_MATRIX_COEFFICIENTS,
+                                        MATRIX_COEFFICIENT_BT2020_NCL);
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_RANGE_FLAG, 0);
 #ifdef OH_MD_KEY_VIDEO_IS_HDR_VIVID
-        if (hdrMode == HdrMode::HdrVivid) {
-            OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_VIDEO_IS_HDR_VIVID, 1);
-        }
+                if (hdrMode == HdrMode::HdrVivid) {
+                    OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_VIDEO_IS_HDR_VIVID, 1);
+                }
 #endif
-        VxXComponentSurface::Instance().ApplyColorSpace(OH_COLORSPACE_BT2020_PQ_LIMIT,
-                                                        "BT2020_PQ_LIMIT");
-        colorSpaceLabel_ = "BT2020_PQ_LIMIT";
-    } else {
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_COLOR_PRIMARIES, COLOR_PRIMARY_BT709);
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_TRANSFER_CHARACTERISTICS,
-                                TRANSFER_CHARACTERISTIC_BT709);
-        OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_MATRIX_COEFFICIENTS,
-                                MATRIX_COEFFICIENT_BT709);
-        VxXComponentSurface::Instance().ApplyColorSpace(OH_COLORSPACE_BT709_LIMIT, "BT709_LIMIT");
-        colorSpaceLabel_ = "BT709_LIMIT";
-    }
+                VxXComponentSurface::Instance().ApplyColorSpace(OH_COLORSPACE_BT2020_PQ_LIMIT,
+                                                                "BT2020_PQ_LIMIT");
+                colorSpaceLabel_ = "BT2020_PQ_LIMIT";
+            } else {
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_COLOR_PRIMARIES, COLOR_PRIMARY_BT709);
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_TRANSFER_CHARACTERISTICS,
+                                        TRANSFER_CHARACTERISTIC_BT709);
+                OH_AVFormat_SetIntValue(fmt, OH_MD_KEY_MATRIX_COEFFICIENTS,
+                                        MATRIX_COEFFICIENT_BT709);
+                VxXComponentSurface::Instance().ApplyColorSpace(OH_COLORSPACE_BT709_LIMIT, "BT709_LIMIT");
+                colorSpaceLabel_ = "BT709_LIMIT";
+            }
+        } else {
+            VxXComponentSurface::Instance().ApplyColorSpace(OH_COLORSPACE_BT709_LIMIT, "BT709_LIMIT");
+            colorSpaceLabel_ = "BT709_LIMIT";
+        }
 
-    ret = OH_VideoDecoder_Configure(dec, fmt);
-    OH_AVFormat_Destroy(fmt);
-    if (ret != AV_ERR_OK) {
-        OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_Configure failed: %{public}d", ret);
-        OH_VideoDecoder_Destroy(dec);
-        return false;
-    }
+        ret = OH_VideoDecoder_Configure(dec, fmt);
+        OH_AVFormat_Destroy(fmt);
+        if (ret != AV_ERR_OK) {
+            OH_LOG_WARN(LOG_APP,
+                        "OH_VideoDecoder_Configure failed (%{public}d) [hw=%{public}d ll=%{public}d color=%{public}d]",
+                        ret, preferHardware ? 1 : 0, enableLowLatency ? 1 : 0, includeColorMeta ? 1 : 0);
+            OH_VideoDecoder_Destroy(dec);
+            return nullptr;
+        }
 
-    // Zero-copy Surface attachment straight to XComponent's OHNativeWindow*.
-    ret = OH_VideoDecoder_SetSurface(dec, window);
-    if (ret != AV_ERR_OK) {
-        OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_SetSurface failed: %{public}d", ret);
-        OH_VideoDecoder_Destroy(dec);
-        return false;
-    }
+        ret = OH_VideoDecoder_SetSurface(dec, window);
+        if (ret != AV_ERR_OK) {
+            OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_SetSurface failed: %{public}d", ret);
+            OH_VideoDecoder_Destroy(dec);
+            return nullptr;
+        }
 
-    ret = OH_VideoDecoder_Prepare(dec);
-    if (ret != AV_ERR_OK) {
-        OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_Prepare failed: %{public}d", ret);
-        OH_VideoDecoder_Destroy(dec);
-        return false;
-    }
+        ret = OH_VideoDecoder_Prepare(dec);
+        if (ret != AV_ERR_OK) {
+            OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_Prepare failed: %{public}d", ret);
+            OH_VideoDecoder_Destroy(dec);
+            return nullptr;
+        }
 
-    ret = OH_VideoDecoder_Start(dec);
-    if (ret != AV_ERR_OK) {
-        OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_Start failed: %{public}d", ret);
-        OH_VideoDecoder_Destroy(dec);
+        ret = OH_VideoDecoder_Start(dec);
+        if (ret != AV_ERR_OK) {
+            OH_LOG_ERROR(LOG_APP, "OH_VideoDecoder_Start failed: %{public}d", ret);
+            OH_VideoDecoder_Destroy(dec);
+            return nullptr;
+        }
+
+        return dec;
+    };
+
+    bool lowLatencySet = true;
+    OH_AVCodec* dec = createAndStart(/*preferHardware=*/true, /*enableLowLatency=*/true, /*includeColorMeta=*/true);
+    if (dec == nullptr) {
+        lowLatencySet = false;
+        dec = createAndStart(/*preferHardware=*/true, /*enableLowLatency=*/false, /*includeColorMeta=*/true);
+    }
+    if (dec == nullptr) {
+        lowLatencySet = false;
+        dec = createAndStart(/*preferHardware=*/true, /*enableLowLatency=*/false, /*includeColorMeta=*/false);
+    }
+    if (dec == nullptr) {
+        lowLatencySet = false;
+        dec = createAndStart(/*preferHardware=*/false, /*enableLowLatency=*/false, /*includeColorMeta=*/false);
+    }
+    if (dec == nullptr) {
+        OH_LOG_ERROR(LOG_APP, "All OH_VideoDecoder creation attempts failed for %{public}s %{public}ux%{public}u",
+                     mime, width, height);
         return false;
     }
 

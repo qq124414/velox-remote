@@ -78,7 +78,6 @@ struct Index {
 
   @State private selectedTab: number = 0;
   @State private showingStreamCanvas: boolean = false;
-  @State private hostReady: boolean = false;
   @State private activePeerLabel: string = '';
   @State private connectionState: number = VxConnectionState.DISCONNECTED;
   @State private telemetry: VxTelemetrySnapshot = createEmptyTelemetrySnapshot();
@@ -103,7 +102,7 @@ struct Index {
     preferredCodec: 'hevc',
     defaultPreset: 'native',
     maxBitrateMbps: 120,
-    autoMatchResolution: true,
+    autoMatchResolution: false,
     swapCmdCtrl: true,
     defaultHdrVivid: true,
     hostPort: 47989,
@@ -124,6 +123,7 @@ struct Index {
   private readonly navPathStack: NavPathStack = new NavPathStack();
   private pollTimerId: number = -1;
   private downloadSeq: number = 0;
+  private clientSessionInitiated: boolean = false;
 
   aboutToAppear(): void {
     this.breakpointSystem.register();
@@ -220,6 +220,9 @@ struct Index {
   private processSessionEvent(evt: VxSessionEvent): void {
     if (evt.type === 'connection_changed') {
       const nextState: number = evt.state ?? VxConnectionState.DISCONNECTED;
+      if (!this.clientSessionInitiated) {
+        return;
+      }
       this.connectionState = nextState;
       if (nextState >= VxConnectionState.CONNECTED_LAN) {
         if (evt.peer_id && evt.peer_id.length > 0 && this.activePeerLabel.length === 0) {
@@ -227,6 +230,7 @@ struct Index {
         }
         this.enterStreamCanvas();
       } else if (nextState === VxConnectionState.DISCONNECTED && this.showingStreamCanvas) {
+        this.clientSessionInitiated = false;
         this.exitStreamCanvas();
       }
     } else if (evt.type === 'file_received') {
@@ -293,6 +297,7 @@ struct Index {
 
   private handleConnect(peerTarget: string, verifyPin: string, peerLabel: string): void {
     this.activePeerLabel = peerLabel;
+    this.clientSessionInitiated = true;
     this.connectionState = VxConnectionState.CONNECTING;
     veloxCore.setCapabilities({
       supportsYuv444: false,
@@ -307,19 +312,7 @@ struct Index {
     if (status === VxStatus.OK) {
       this.enterStreamCanvas();
     } else {
-      this.connectionState = VxConnectionState.DISCONNECTED;
-      const err: string = veloxCore.getLastError();
-      this.showToast(err.length > 0 ? err : this.t('lobby.connect_failed'), 2000);
-    }
-  }
-
-  private handleStartLoopback(): void {
-    this.activePeerLabel = this.t('lobby.loopback_label');
-    this.connectionState = VxConnectionState.CONNECTING;
-    const status: number = veloxCore.startLoopback(1920, 1080, 60);
-    if (status === VxStatus.OK) {
-      this.enterStreamCanvas();
-    } else {
+      this.clientSessionInitiated = false;
       this.connectionState = VxConnectionState.DISCONNECTED;
       const err: string = veloxCore.getLastError();
       this.showToast(err.length > 0 ? err : this.t('lobby.connect_failed'), 2000);
@@ -327,26 +320,11 @@ struct Index {
   }
 
   private handleDisconnect(): void {
+    this.clientSessionInitiated = false;
     veloxCore.disconnect();
     this.connectionState = VxConnectionState.DISCONNECTED;
     this.activePeerLabel = '';
     this.exitStreamCanvas();
-  }
-
-  private handleToggleHost(enabled: boolean): void {
-    if (enabled) {
-      const status: number = veloxCore.startHost(this.prefs.hostPort);
-      if (status === VxStatus.OK) {
-        this.hostReady = true;
-        this.showToast(this.t('lobby.host_started'), 1500);
-      } else {
-        this.hostReady = false;
-        this.showToast(veloxCore.getLastError() || this.t('lobby.host_start_failed'), 1800);
-      }
-    } else {
-      veloxCore.stopHost();
-      this.hostReady = false;
-    }
   }
 
   private switchTab(index: number): void {
@@ -379,47 +357,16 @@ struct Index {
   }
 
   @Builder
-  private buildNavStatusPill() {
-    Row() {
-      Row({ space: 6 }) {
-        OnlinePulseDot({ online: this.hostReady, dotSize: 7 })
-        Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
-          .fontSize(12)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.hostReady ? VeloxColor.success : VeloxColor.textSecondary)
-          .maxLines(1)
-      }
-      .height(30)
-      .padding({ left: 10, right: 12 })
-      .borderRadius(VeloxRadius.PILL)
-      .backgroundColor(this.hostReady ? VeloxColor.successSoft : VeloxColor.inputBg)
-      .clip(true)
-      .alignItems(VerticalAlign.Center)
-      .animation({ curve: VeloxMotion.SNAPPY })
-    }
-    .height(56)
-    .padding({ right: VeloxSpacing.LG })
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
   private buildFeatureContent(tabIndex: number) {
     if (tabIndex === 0) {
       LobbyView({
-        deviceName: this.prefs.deviceName,
-        autoHidePin: this.prefs.autoHidePin,
         connectionState: this.connectionState,
         discoveredDevices: this.discoveredDevices,
-        hostReady: $hostReady,
-        identity: $identity,
         onConnectRequested: (target: string, pin: string, label: string) => {
           this.handleConnect(target, pin, label);
         },
         onCancelConnect: () => {
           this.handleDisconnect();
-        },
-        onLoopbackRequested: () => {
-          this.handleStartLoopback();
         },
         onRefreshDevices: () => {
           const polled: VxDiscoveredDevice[] = veloxCore.pollDevices();
@@ -434,24 +381,6 @@ struct Index {
           this.discoveredDevices = this.discoveredDevices.filter(
             (d: VxDiscoveredDevice) => d.device_id !== deviceId
           );
-        },
-        onToggleHost: (enabled: boolean) => {
-          this.handleToggleHost(enabled);
-        },
-        onRefreshPin: () => {
-          const updated: VxLocalIdentity = veloxCore.refreshVerifyPin();
-          if (updated.status === VxStatus.OK) {
-            this.identity = updated;
-          }
-        },
-        onSetCustomPin: (pin: string) => {
-          this.identity = {
-            status: VxStatus.OK,
-            deviceId: this.identity.deviceId,
-            displayId: this.identity.displayId,
-            verifyPin: pin,
-            displayPin: formatPinGrouped(pin)
-          };
         }
       })
     } else if (tabIndex === 1) {
@@ -571,7 +500,6 @@ struct Index {
       })
       .titleMode(NavigationTitleMode.Free)
       .hideBackButton(true)
-      .menus(this.buildNavStatusPill())
       .mode(NavigationMode.Stack)
       .width('100%')
       .layoutWeight(1)
@@ -679,24 +607,6 @@ struct Index {
         }, (item: NavTabItem) => `${item.index}`)
 
         Blank()
-
-        Divider()
-          .color(VeloxColor.divider)
-          .strokeWidth('1px')
-          .margin({ bottom: VeloxSpacing.SM })
-
-        Row({ space: 8 }) {
-          OnlinePulseDot({ online: this.hostReady, dotSize: 8 })
-          if (this.currentBreakpoint === 'lg') {
-            Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
-              .fontSize(12.5)
-              .fontColor(VeloxColor.textSecondary)
-              .maxLines(1)
-          }
-        }
-        .width('100%')
-        .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
-        .padding({ left: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0, bottom: 4 })
       }
       .width('100%')
       .height('100%')
@@ -734,7 +644,6 @@ struct Index {
         })
         .titleMode(NavigationTitleMode.Mini)
         .hideBackButton(true)
-        .menus(this.buildNavStatusPill())
         .mode(NavigationMode.Stack)
         .width('100%')
         .layoutWeight(1)

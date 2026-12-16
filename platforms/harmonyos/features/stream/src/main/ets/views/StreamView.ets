@@ -46,7 +46,7 @@ export struct StreamView {
   @Prop peerLabel: string = '';
   @Prop defaultPinTelemetry: boolean = false;
   @Prop hudIdleOpacity: number = 0.55;
-  @Prop autoMatchResolution: boolean = true;
+  @Prop autoMatchResolution: boolean = false;
   @Prop defaultSwapCmdCtrl: boolean = true;
 
   onOpenFiles: () => void = () => {};
@@ -81,6 +81,7 @@ export struct StreamView {
   private readonly cursorCache: Map<string, image.PixelMap> = new Map<string, image.PixelMap>();
   private backDisplaySync: displaySync.DisplaySync | undefined = undefined;
   private telemetryTimerId: number = -1;
+  private zeroFpsTicks: number = 0;
   private lastCursorShapeHash: string = '';
   private capabilitiesAdvertised: boolean = false;
 
@@ -98,6 +99,7 @@ export struct StreamView {
     this.inputBridge.startGameControllerKit();
     this.startDisplaySyncInertiaTicker();
     this.startTelemetryPoller();
+    veloxCore.requestKeyframe();
   }
 
   aboutToDisappear(): void {
@@ -252,9 +254,19 @@ export struct StreamView {
   private startTelemetryPoller(): void {
     this.telemetry = veloxCore.getTelemetry();
     this.monitors = veloxCore.pollMonitors();
+    this.zeroFpsTicks = 0;
     this.telemetryTimerId = setInterval(() => {
       const snap: VxTelemetrySnapshot = veloxCore.getTelemetry();
       const mons: VxMonitorInfo[] = veloxCore.pollMonitors();
+      if (snap.currentFps < 0.5) {
+        this.zeroFpsTicks += 1;
+        // Periodically request an IDR keyframe until the first frame decodes onto XComponent.
+        if (this.zeroFpsTicks === 1 || this.zeroFpsTicks % 3 === 0) {
+          veloxCore.requestKeyframe();
+        }
+      } else {
+        this.zeroFpsTicks = 0;
+      }
       this.getUIContext().animateTo({ curve: VeloxMotion.TELEMETRY_TICK }, () => {
         this.telemetry = snap;
       });

@@ -163,37 +163,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        VeloxInputField(
-                            value = customPinDraft,
-                            onValueChange = { customPinDraft = DeviceIdFormatter.normalizePin(it) },
-                            placeholder = stringResource(R.string.settings_custom_pin_label),
-                            textStyle = VeloxTheme.typography.monoInput,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                        )
-                        VeloxSecondaryCapsuleButton(
-                            text = stringResource(R.string.common_apply),
-                            onClick = {
-                                if (customPinDraft.length == DeviceIdFormatter.VERIFY_PIN_LENGTH) {
-                                    scope.launch { repository.setCustomVerifyPin(customPinDraft) }
-                                }
-                            },
-                            height = 42.dp,
-                        )
-                    }
-
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_auto_hide_pin_title),
-                        subtitle = stringResource(R.string.settings_auto_hide_pin_desc),
-                        checked = prefs.autoHidePin,
-                        onCheckedChange = { scope.launch { repository.updateAutoHidePin(it) } },
-                    )
-
                     val trustedPeers = devices.filter { it.trusted }
                     if (trustedPeers.isNotEmpty()) {
                         HorizontalDivider(thickness = 0.8.dp, color = colors.divider)
@@ -354,30 +323,6 @@ fun SettingsScreen(
                         VeloxSecondaryCapsuleButton(
                             text = stringResource(R.string.common_save),
                             onClick = { scope.launch { repository.updateRelayServerUrl(relayDraft) } },
-                            height = 42.dp,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        VeloxInputField(
-                            value = portDraft,
-                            onValueChange = { portDraft = it.filter { ch -> ch in '0'..'9' }.take(5) },
-                            placeholder = stringResource(R.string.settings_port_label),
-                            textStyle = VeloxTheme.typography.monoInput,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.weight(1f),
-                        )
-                        VeloxSecondaryCapsuleButton(
-                            text = stringResource(R.string.common_apply),
-                            onClick = {
-                                portDraft.toIntOrNull()?.let { port ->
-                                    scope.launch { repository.updateHostListenPort(port) }
-                                }
-                            },
                             height = 42.dp,
                         )
                     }

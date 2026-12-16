@@ -162,6 +162,7 @@ final class VeloxEngineController {
 
     private var enginePtr: OpaquePointer?
     private var isBootstrapped = false
+    private var isClientSessionActive = false
     private var hostRunningBeforeLoopback = false
     private var lastHostCursorCaptured = false
     private var pollingTask: Task<Void, Never>?
@@ -515,6 +516,10 @@ final class VeloxEngineController {
         switch event.type {
         case "connection_changed":
             let state = VeloxConnectionState(rawState: event.state ?? 0)
+            guard isClientSessionActive || isLoopbackActive else {
+                // Ignore any stray connection_changed event when no outgoing client session was initiated.
+                break
+            }
             if let peer = event.peerId, !peer.isEmpty {
                 activePeerId = peer
             }
@@ -528,6 +533,7 @@ final class VeloxEngineController {
                 pinMiniTelemetryActive = pinMiniTelemetryByDefault
                 pollMonitorsOnce()
             } else if state == .disconnected && isStreamingPresented && !isLoopbackActive && !telemetry.reconnecting {
+                isClientSessionActive = false
                 isStreamingPresented = false
                 relativePointerLocked = false
                 lastHostCursorCaptured = false
@@ -712,6 +718,12 @@ final class VeloxEngineController {
         guard let ptr = enginePtr else { return }
         let handle = EngineHandleBox(raw: ptr)
         let port = hostPort
+        hostPipeline.onNeedsCaptureStart = { [weak self] in
+            guard let self, self.isHostRunning, !self.hostPipeline.isRunning else { return }
+            if ScreenCaptureEngine.hasScreenRecordingPermission {
+                self.startHostCaptureIfPermitted(config: self.makeInitialHostDisplayConfig())
+            }
+        }
         let hostCallbacks = HostCallbacksBox(raw: hostPipeline.makeHostCallbacks())
 
         _ = vx_host_set_os_info(ptr, UInt32(VX_OS_MACOS))
@@ -793,6 +805,7 @@ final class VeloxEngineController {
         lastErrorMessage = nil
         activePeerName = peerName
         activePeerId = trimmedTarget
+        isClientSessionActive = true
         isLoopbackActive = false
         lastHostCursorCaptured = false
         remoteMonitors = []
@@ -833,10 +846,24 @@ final class VeloxEngineController {
                     self.clientPipeline.start()
                     self.pinMiniTelemetryActive = self.pinMiniTelemetryByDefault
                     self.isStreamingPresented = true
-                    self.applyDisplayPreset(self.defaultDisplayPreset)
+                    if self.defaultDisplayPreset != .native {
+                        self.applyDisplayPreset(self.defaultDisplayPreset)
+                    }
                     self.pollMonitorsOnce()
                     self.showToast(self.strings.pick("已连接到 \(peerName)", "Connected to \(peerName)"))
+                    // Ensure first IDR keyframe paints promptly after MetalStreamView mounts
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(nanoseconds: 150_000_000)
+                        if let self, self.isStreamingPresented {
+                            self.requestKeyframe()
+                        }
+                        try? await Task.sleep(nanoseconds: 750_000_000)
+                        if let self, self.isStreamingPresented, self.telemetry.currentFps < 1.0 {
+                            self.requestKeyframe()
+                        }
+                    }
                 } else {
+                    self.isClientSessionActive = false
                     self.telemetry.connectionState = .disconnected
                     let msg = self.fetchLastEngineError() ?? self.strings.pick("连接失败", "Connection failed")
                     self.lastErrorMessage = msg
@@ -862,6 +889,7 @@ final class VeloxEngineController {
         activePeerName = strings.localPreview
         activePeerId = localDeviceId
         selectedPreset = preset
+        isClientSessionActive = true
         isLoopbackActive = true
         lastHostCursorCaptured = false
         remoteMonitors = []
@@ -933,6 +961,7 @@ final class VeloxEngineController {
 
         relativePointerLocked = false
         lastHostCursorCaptured = false
+        isClientSessionActive = false
         isStreamingPresented = false
         isLoopbackActive = false
         remoteMonitors = []

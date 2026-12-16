@@ -113,6 +113,7 @@ private:
 
     HRESULT InitializeMediaFoundation(ID3D11Device* d3d_device, const VideoEncoderConfig& config);
     HRESULT EncodeWithMediaFoundation(ID3D11Texture2D* gpu_texture, uint64_t pts_us, bool force_idr);
+    HRESULT DrainSingleMfOutput(uint64_t pts_us, bool force_idr, double start_ms, bool& emitted);
     HRESULT ReconfigureMediaFoundation(uint32_t target_kbps, uint32_t target_fps);
     void ShutdownMediaFoundation() noexcept;
 
@@ -146,10 +147,13 @@ private:
     UINT mf_reset_token_ = 0;
     wil::com_ptr<IMFDXGIDeviceManager> dxgi_manager_;
     wil::com_ptr<IMFTransform> mf_encoder_;
+    wil::com_ptr<IMFMediaEventGenerator> mf_event_gen_;
     wil::com_ptr<ICodecAPI> codec_api_;
     DWORD mf_input_stream_id_ = 0;
     DWORD mf_output_stream_id_ = 0;
     bool mf_streaming_ = false;
+    bool mf_is_async_ = false;
+    uint32_t mf_need_input_count_ = 0;
     uint64_t frame_index_ = 0;
 
     std::atomic<bool> force_keyframe_{true};

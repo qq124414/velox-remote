@@ -648,9 +648,6 @@ HRESULT VideoEncoder::Initialize(ID3D11Device* d3d_device, const VideoEncoderCon
     Shutdown();
 
     std::scoped_lock lock(mutex_);
-    config_ = config;
-    config_.fps = std::clamp(config_.fps, 15u, 240u);
-    config_.bitrate_kbps = std::clamp(config_.bitrate_kbps, 2000u, 250000u);
     callback_ = std::move(callback);
     device_ = d3d_device;
     device_->GetImmediateContext(&context_);
@@ -659,21 +656,58 @@ HRESULT VideoEncoder::Initialize(ID3D11Device* d3d_device, const VideoEncoderCon
     force_keyframe_.store(true, std::memory_order_release);
     frame_index_ = 0;
 
-    if (config_.prefer_nvenc) {
-        if (SUCCEEDED(InitializeNvenc(d3d_device, config_))) {
-            active_backend_ = EncoderBackend::Nvenc;
+    auto try_init_config = [&](const VideoEncoderConfig& attempt_cfg) -> HRESULT {
+        config_ = attempt_cfg;
+        config_.width = std::max<uint32_t>(320u, config_.width & ~1u);
+        config_.height = std::max<uint32_t>(240u, config_.height & ~1u);
+        config_.fps = std::clamp(config_.fps, 15u, 240u);
+        config_.bitrate_kbps = std::clamp(config_.bitrate_kbps, 2000u, 250000u);
+
+        if (config_.prefer_nvenc) {
+            if (SUCCEEDED(InitializeNvenc(d3d_device, config_))) {
+                active_backend_ = EncoderBackend::Nvenc;
+                return S_OK;
+            }
+            ShutdownNvenc();
+        }
+
+        HRESULT mf_hr = InitializeMediaFoundation(d3d_device, config_);
+        if (SUCCEEDED(mf_hr)) {
+            active_backend_ = EncoderBackend::MediaFoundationD3D11;
             return S_OK;
         }
-        ShutdownNvenc();
-    }
+        ShutdownMediaFoundation();
+        return mf_hr;
+    };
 
-    HRESULT hr = InitializeMediaFoundation(d3d_device, config_);
+    HRESULT hr = try_init_config(config);
     if (SUCCEEDED(hr)) {
-        active_backend_ = EncoderBackend::MediaFoundationD3D11;
         return S_OK;
     }
 
-    ShutdownMediaFoundation();
+    // Fallback 1: drop 4:4:4 / HDR10 to universally supported SDR 4:2:0 on the same codec.
+    if (config.yuv444 || config.hdr10) {
+        VideoEncoderConfig sdr_cfg = config;
+        sdr_cfg.yuv444 = false;
+        sdr_cfg.hdr10 = false;
+        hr = try_init_config(sdr_cfg);
+        if (SUCCEEDED(hr)) {
+            return S_OK;
+        }
+    }
+
+    // Fallback 2: drop to H.264 SDR 4:2:0 so Windows hosts without HEVC/AV1 hardware MFTs still stream video.
+    if (config.codec != VideoCodec::H264) {
+        VideoEncoderConfig h264_cfg = config;
+        h264_cfg.codec = VideoCodec::H264;
+        h264_cfg.yuv444 = false;
+        h264_cfg.hdr10 = false;
+        hr = try_init_config(h264_cfg);
+        if (SUCCEEDED(hr)) {
+            return S_OK;
+        }
+    }
+
     return hr;
 }
 
@@ -987,30 +1021,57 @@ HRESULT VideoEncoder::InitializeMediaFoundation(ID3D11Device* d3d_device, const 
     hr = MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, nullptr, &out_info,
                    &raw_activates, &count);
     if (FAILED(hr) || count == 0 || !raw_activates) {
+        hr = MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER,
+                       MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_LOCALMFT |
+                           MFT_ENUM_FLAG_SORTANDFILTER,
+                       nullptr, &out_info, &raw_activates, &count);
+    }
+    if (FAILED(hr) || count == 0 || !raw_activates) {
         return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
     }
 
-    wil::com_ptr<IMFActivate> chosen_activate;
-    chosen_activate.attach(raw_activates[0]);
-    for (UINT32 i = 1; i < count; ++i) {
-        wil::com_ptr<IMFActivate> guard;
-        guard.attach(raw_activates[i]);
+    wil::com_ptr<IMFTransform> chosen;
+    bool chosen_is_async = false;
+    for (UINT32 i = 0; i < count; ++i) {
+        wil::com_ptr<IMFActivate> act;
+        act.attach(raw_activates[i]);
+        if (chosen || !act) continue;
+
+        wil::com_ptr<IMFTransform> candidate;
+        if (FAILED(act->ActivateObject(IID_PPV_ARGS(&candidate))) || !candidate) continue;
+
+        UINT32 async_flag = 0;
+        wil::com_ptr<IMFAttributes> attrs;
+        if (SUCCEEDED(candidate->GetAttributes(&attrs)) && attrs) {
+            attrs->GetUINT32(MF_TRANSFORM_ASYNC, &async_flag);
+            if (async_flag != 0) {
+                attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
+            }
+            attrs->SetUINT32(MF_LOW_LATENCY, TRUE);
+        }
+
+        // Prefer D3D11VA hardware MFTs; allow software MFTs that ignore SET_D3D_MANAGER as fallback.
+        const HRESULT d3d_hr =
+            candidate->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(dxgi_manager_.get()));
+        if (SUCCEEDED(d3d_hr) || d3d_hr == E_NOTIMPL) {
+            chosen = std::move(candidate);
+            chosen_is_async = (async_flag != 0);
+        }
     }
     CoTaskMemFree(raw_activates);
 
-    hr = chosen_activate->ActivateObject(IID_PPV_ARGS(&mf_encoder_));
-    if (FAILED(hr)) return hr;
-
-    // Unlock async hardware MFT & enable low-latency path
-    wil::com_ptr<IMFAttributes> attrs;
-    if (SUCCEEDED(mf_encoder_->GetAttributes(&attrs)) && attrs) {
-        attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
-        attrs->SetUINT32(MF_LOW_LATENCY, TRUE);
+    if (!chosen) {
+        return E_FAIL;
     }
-
-    // Bind D3D11VA device manager for zero-copy VRAM texture submission
-    hr = mf_encoder_->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(dxgi_manager_.get()));
-    if (FAILED(hr)) return hr;
+    mf_encoder_ = std::move(chosen);
+    mf_is_async_ = chosen_is_async;
+    mf_need_input_count_ = 0;
+    if (mf_is_async_) {
+        mf_event_gen_ = mf_encoder_.try_query<IMFMediaEventGenerator>();
+        if (!mf_event_gen_) {
+            mf_is_async_ = false;
+        }
+    }
 
     DWORD in_id = 0;
     DWORD out_id = 0;
@@ -1105,6 +1166,76 @@ HRESULT VideoEncoder::InitializeMediaFoundation(ID3D11Device* d3d_device, const 
     return S_OK;
 }
 
+HRESULT VideoEncoder::DrainSingleMfOutput(uint64_t pts_us, bool force_idr, double start_ms, bool& emitted) {
+    emitted = false;
+    if (!mf_encoder_) return E_UNEXPECTED;
+
+    MFT_OUTPUT_STREAM_INFO out_stream_info{};
+    mf_encoder_->GetOutputStreamInfo(mf_output_stream_id_, &out_stream_info);
+    const bool mft_provides_sample =
+        (out_stream_info.dwFlags & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES)) != 0;
+
+    MFT_OUTPUT_DATA_BUFFER out_buf{};
+    out_buf.dwStreamID = mf_output_stream_id_;
+    wil::com_ptr<IMFSample> alloc_sample;
+    if (!mft_provides_sample) {
+        HRESULT hr = MFCreateSample(&alloc_sample);
+        if (FAILED(hr)) return hr;
+        wil::com_ptr<IMFMediaBuffer> mem_buf;
+        hr = MFCreateMemoryBuffer(std::max<DWORD>(out_stream_info.cbSize, 256 * 1024), &mem_buf);
+        if (FAILED(hr)) return hr;
+        alloc_sample->AddBuffer(mem_buf.get());
+        out_buf.pSample = alloc_sample.get();
+    }
+
+    DWORD status = 0;
+    HRESULT hr = mf_encoder_->ProcessOutput(0, 1, &out_buf, &status);
+    wil::com_ptr<IMFCollection> events_guard;
+    events_guard.attach(out_buf.pEvents);
+    wil::com_ptr<IMFSample> owned_mft_sample;
+    if (mft_provides_sample && out_buf.pSample) {
+        owned_mft_sample.attach(out_buf.pSample);
+    }
+
+    if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT || hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+        return hr;
+    }
+    if (FAILED(hr)) {
+        return hr;
+    }
+
+    IMFSample* out_sample = mft_provides_sample ? owned_mft_sample.get() : alloc_sample.get();
+    if (out_sample && callback_) {
+        wil::com_ptr<IMFMediaBuffer> contiguous;
+        if (SUCCEEDED(out_sample->ConvertToContiguousBuffer(&contiguous)) && contiguous) {
+            BYTE* ptr = nullptr;
+            DWORD cur_len = 0;
+            if (SUCCEEDED(contiguous->Lock(&ptr, nullptr, &cur_len)) && ptr && cur_len > 0) {
+                auto unlock_guard = wil::scope_exit([&] { contiguous->Unlock(); });
+                const float encode_ms = static_cast<float>(std::max(0.0, NowMs() - start_ms));
+                last_encode_ms_.store(encode_ms, std::memory_order_relaxed);
+
+                UINT32 clean_point = 0;
+                out_sample->GetUINT32(MFSampleExtension_CleanPoint, &clean_point);
+                EncodedPacket pkt{};
+                pkt.annexb_data.assign(ptr, ptr + cur_len);
+                pkt.width = config_.width;
+                pkt.height = config_.height;
+                pkt.pts_us = pts_us;
+                const bool is_idr = (clean_point != 0 || force_idr);
+                if (is_idr && config_.hdr10 && config_.codec == VideoCodec::HEVC) {
+                    PrependHevcHdr10MasteringSei(pkt.annexb_data);
+                }
+                pkt.vx_flags = BuildVxFlags(is_idr);
+                pkt.encode_latency_ms = encode_ms;
+                callback_(pkt);
+                emitted = true;
+            }
+        }
+    }
+    return S_OK;
+}
+
 HRESULT VideoEncoder::EncodeWithMediaFoundation(ID3D11Texture2D* gpu_texture, uint64_t pts_us, bool force_idr) {
     if (!mf_encoder_ || !gpu_texture) return E_UNEXPECTED;
 
@@ -1140,71 +1271,71 @@ HRESULT VideoEncoder::EncodeWithMediaFoundation(ID3D11Texture2D* gpu_texture, ui
     in_sample->SetSampleDuration(static_cast<LONGLONG>(10000000ull / std::max<uint32_t>(1u, config_.fps)));
 
     const double t0 = NowMs();
+
+    // Async Hardware MFTs (Intel QSV / AMD AMF / NVIDIA MFT) MUST be driven via IMFMediaEventGenerator.
+    if (mf_is_async_ && mf_event_gen_) {
+        for (int spin = 0; spin < 16 && mf_need_input_count_ == 0; ++spin) {
+            wil::com_ptr<IMFMediaEvent> ev;
+            hr = mf_event_gen_->GetEvent(0, &ev);
+            if (FAILED(hr) || !ev) return hr;
+            MediaEventType ev_type = MEUnknown;
+            ev->GetType(&ev_type);
+            if (ev_type == METransformNeedInput) {
+                ++mf_need_input_count_;
+            } else if (ev_type == METransformHaveOutput) {
+                bool emitted = false;
+                (void)DrainSingleMfOutput(pts_us, false, t0, emitted);
+            } else if (ev_type == MEError) {
+                return E_FAIL;
+            }
+        }
+        if (mf_need_input_count_ == 0) {
+            return MF_E_NOTACCEPTING;
+        }
+        --mf_need_input_count_;
+        hr = mf_encoder_->ProcessInput(mf_input_stream_id_, in_sample.get(), 0);
+        if (FAILED(hr)) return hr;
+
+        // Pump output/input events: wait once for either output or next input demand, then drain non-blocking.
+        bool got_output = false;
+        for (int spin = 0; spin < 8; ++spin) {
+            const DWORD flags = (spin == 0 && !got_output && mf_need_input_count_ == 0) ? 0u : MF_EVENT_FLAG_NO_WAIT;
+            wil::com_ptr<IMFMediaEvent> ev;
+            hr = mf_event_gen_->GetEvent(flags, &ev);
+            if (hr == MF_E_NO_EVENTS_AVAILABLE) {
+                break;
+            }
+            if (FAILED(hr) || !ev) {
+                break;
+            }
+            MediaEventType ev_type = MEUnknown;
+            ev->GetType(&ev_type);
+            if (ev_type == METransformHaveOutput) {
+                bool emitted = false;
+                if (SUCCEEDED(DrainSingleMfOutput(pts_us, force_idr && !got_output, t0, emitted)) && emitted) {
+                    got_output = true;
+                }
+            } else if (ev_type == METransformNeedInput) {
+                ++mf_need_input_count_;
+            } else if (ev_type == MEError) {
+                return E_FAIL;
+            }
+        }
+        return S_OK;
+    }
+
+    // Synchronous MFT fast path
     hr = mf_encoder_->ProcessInput(mf_input_stream_id_, in_sample.get(), 0);
     if (FAILED(hr)) return hr;
 
-    MFT_OUTPUT_STREAM_INFO out_stream_info{};
-    mf_encoder_->GetOutputStreamInfo(mf_output_stream_id_, &out_stream_info);
-    const bool mft_provides_sample =
-        (out_stream_info.dwFlags & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES)) != 0;
-
     for (;;) {
-        MFT_OUTPUT_DATA_BUFFER out_buf{};
-        out_buf.dwStreamID = mf_output_stream_id_;
-        wil::com_ptr<IMFSample> alloc_sample;
-        if (!mft_provides_sample) {
-            hr = MFCreateSample(&alloc_sample);
-            if (FAILED(hr)) break;
-            wil::com_ptr<IMFMediaBuffer> mem_buf;
-            hr = MFCreateMemoryBuffer(std::max<DWORD>(out_stream_info.cbSize, 256 * 1024), &mem_buf);
-            if (FAILED(hr)) break;
-            alloc_sample->AddBuffer(mem_buf.get());
-            out_buf.pSample = alloc_sample.get();
-        }
-
-        DWORD status = 0;
-        hr = mf_encoder_->ProcessOutput(0, 1, &out_buf, &status);
-        wil::com_ptr<IMFCollection> events_guard;
-        events_guard.attach(out_buf.pEvents);
-        wil::com_ptr<IMFSample> owned_mft_sample;
-        if (mft_provides_sample && out_buf.pSample) {
-            owned_mft_sample.attach(out_buf.pSample);
-        }
-
+        bool emitted = false;
+        hr = DrainSingleMfOutput(pts_us, force_idr, t0, emitted);
         if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT) {
             return S_OK;
         }
         if (FAILED(hr)) {
             return hr;
-        }
-
-        IMFSample* out_sample = mft_provides_sample ? owned_mft_sample.get() : alloc_sample.get();
-        if (out_sample && callback_) {
-            wil::com_ptr<IMFMediaBuffer> contiguous;
-            if (SUCCEEDED(out_sample->ConvertToContiguousBuffer(&contiguous)) && contiguous) {
-                BYTE* ptr = nullptr;
-                DWORD cur_len = 0;
-                if (SUCCEEDED(contiguous->Lock(&ptr, nullptr, &cur_len)) && ptr && cur_len > 0) {
-                    auto unlock_guard = wil::scope_exit([&] { contiguous->Unlock(); });
-                    const float encode_ms = static_cast<float>(std::max(0.0, NowMs() - t0));
-                    last_encode_ms_.store(encode_ms, std::memory_order_relaxed);
-
-                    UINT32 clean_point = 0;
-                    out_sample->GetUINT32(MFSampleExtension_CleanPoint, &clean_point);
-                    EncodedPacket pkt{};
-                    pkt.annexb_data.assign(ptr, ptr + cur_len);
-                    pkt.width = config_.width;
-                    pkt.height = config_.height;
-                    pkt.pts_us = pts_us;
-                    const bool is_idr = (clean_point != 0 || force_idr);
-                    if (is_idr && config_.hdr10 && config_.codec == VideoCodec::HEVC) {
-                        PrependHevcHdr10MasteringSei(pkt.annexb_data);
-                    }
-                    pkt.vx_flags = BuildVxFlags(is_idr);
-                    pkt.encode_latency_ms = encode_ms;
-                    callback_(pkt);
-                }
-            }
         }
     }
     return S_OK;
@@ -1227,6 +1358,9 @@ void VideoEncoder::ShutdownMediaFoundation() noexcept {
         mf_encoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
         mf_streaming_ = false;
     }
+    mf_event_gen_.reset();
+    mf_is_async_ = false;
+    mf_need_input_count_ = 0;
     codec_api_.reset();
     mf_encoder_.reset();
     dxgi_manager_.reset();

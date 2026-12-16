@@ -109,6 +109,11 @@ impl FecEncoder {
         self.config.parity_ratio = ratio.clamp(0.05, 0.80);
     }
 
+    pub fn set_max_shard_payload(&mut self, max_payload: usize) {
+        let ceiling = MAX_DATAGRAM_MTU.saturating_sub(VideoShardHeader::SIZE);
+        self.config.max_shard_payload = max_payload.clamp(256, ceiling);
+    }
+
     pub fn encode_frame(
         &mut self,
         nal: &[u8],

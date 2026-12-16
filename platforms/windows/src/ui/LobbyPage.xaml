@@ -7,7 +7,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="32,20,32,36" Spacing="22" MaxWidth="1040">
+        <StackPanel Padding="36,24,36,40" Spacing="20" MaxWidth="1160">
 
             <!-- Clean Page Header (Zero preachy subtitle) -->
             <TextBlock x:Name="PageTitleText"
@@ -47,87 +47,95 @@
                                       Toggled="OnHostReadyToggled" />
                     </Grid>
 
-                    <!-- Two-Column Tabular Identity & Access Code -->
-                    <Grid ColumnSpacing="28">
+                    <!-- Two-Column Tabular Identity & Access Code Wells -->
+                    <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.2*" />
-                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="1.25*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Column 1: 9-Digit Device ID + Tactile Circle Copy Button -->
-                        <StackPanel Grid.Column="0" Spacing="6">
-                            <TextBlock x:Name="DeviceIdLabelText"
-                                       Text="本机设备码"
-                                       Style="{StaticResource VeloxBodySecondaryTextStyle}" />
-                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                <TextBlock x:Name="LocalDeviceIdText"
-                                           Text="--- --- ---"
-                                           Style="{StaticResource VeloxDeviceIdTextStyle}"
-                                           IsTextSelectionEnabled="True"
-                                           VerticalAlignment="Center" />
-                                <Button x:Name="CopyIdButton"
-                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
-                                        Click="OnCopyDeviceIdClicked">
-                                    <FontIcon x:Name="CopyIdIcon" Glyph="&#xE8C8;" FontSize="14" />
-                                </Button>
+                        <!-- Column 1: 9-Digit Device ID Well -->
+                        <Border Grid.Column="0"
+                                Padding="18,14,18,14"
+                                CornerRadius="10"
+                                Background="{ThemeResource VeloxBgSecondaryBrush}"
+                                BorderBrush="{ThemeResource VeloxDividerBrush}"
+                                BorderThickness="1">
+                            <StackPanel Spacing="6">
+                                <TextBlock x:Name="DeviceIdLabelText"
+                                           Text="本机设备码"
+                                           Style="{StaticResource VeloxBodySecondaryTextStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LocalDeviceIdText"
+                                               Text="--- --- ---"
+                                               Style="{StaticResource VeloxDeviceIdTextStyle}"
+                                               IsTextSelectionEnabled="True"
+                                               VerticalAlignment="Center" />
+                                    <Button x:Name="CopyIdButton"
+                                            Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                            Click="OnCopyDeviceIdClicked">
+                                        <FontIcon x:Name="CopyIdIcon" Glyph="&#xE8C8;" FontSize="14" />
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                        </Border>
 
-                        <!-- Crisp 1px Vertical Hairline -->
+                        <!-- Column 2: 6-Digit PIN Well -->
                         <Border Grid.Column="1"
-                                Background="{ThemeResource VeloxDividerBrush}"
-                                Margin="0,4,0,4" />
+                                Padding="18,14,18,14"
+                                CornerRadius="10"
+                                Background="{ThemeResource VeloxBgSecondaryBrush}"
+                                BorderBrush="{ThemeResource VeloxDividerBrush}"
+                                BorderThickness="1">
+                            <StackPanel Spacing="6">
+                                <TextBlock x:Name="PinLabelText"
+                                           Text="验证码"
+                                           Style="{StaticResource VeloxBodySecondaryTextStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LocalPinText"
+                                               Text="--- ---"
+                                               Style="{StaticResource VeloxPinTextStyle}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,4,0" />
 
-                        <!-- Column 2: 6-Digit PIN + Tactile Circle Icon Buttons -->
-                        <StackPanel Grid.Column="2" Spacing="6">
-                            <TextBlock x:Name="PinLabelText"
-                                       Text="验证码"
-                                       Style="{StaticResource VeloxBodySecondaryTextStyle}" />
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock x:Name="LocalPinText"
-                                           Text="--- ---"
-                                           Style="{StaticResource VeloxPinTextStyle}"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,4,0" />
+                                    <Button x:Name="TogglePinMaskButton"
+                                            Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                            Click="OnTogglePinMaskClicked">
+                                        <FontIcon x:Name="PinMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
+                                    </Button>
 
-                                <Button x:Name="TogglePinMaskButton"
-                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
-                                        Click="OnTogglePinMaskClicked">
-                                    <FontIcon x:Name="PinMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
-                                </Button>
+                                    <Button x:Name="RefreshPinButton"
+                                            Style="{StaticResource VeloxCircleIconButtonStyle}"
+                                            Click="OnRefreshPinClicked">
+                                        <FontIcon x:Name="RefreshPinIcon" Glyph="&#xE72C;" FontSize="14" />
+                                    </Button>
 
-                                <Button x:Name="RefreshPinButton"
-                                        Style="{StaticResource VeloxCircleIconButtonStyle}"
-                                        Click="OnRefreshPinClicked">
-                                    <FontIcon x:Name="RefreshPinIcon" Glyph="&#xE72C;" FontSize="14" />
-                                </Button>
-
-                                <Button x:Name="EditPinButton"
-                                        Style="{StaticResource VeloxCircleIconButtonStyle}">
-                                    <FontIcon Glyph="&#xE70F;" FontSize="14" />
-                                    <Button.Flyout>
-                                        <Flyout x:Name="CustomPinFlyout">
-                                            <StackPanel Spacing="12" Width="230">
-                                                <TextBlock x:Name="CustomPinTitleText"
-                                                           Text="自定义 6 位验证码"
-                                                           Style="{StaticResource VeloxSectionTitleTextStyle}" />
-                                                <TextBox x:Name="CustomPinInput"
-                                                         Style="{StaticResource VeloxSandInputStyle}"
-                                                         MaxLength="6"
-                                                         PlaceholderText="6 位数字" />
-                                                <Button x:Name="SaveCustomPinButton"
-                                                        Content="保存"
-                                                        Style="{StaticResource VeloxPrimaryCapsuleButtonStyle}"
-                                                        MinHeight="36"
-                                                        HorizontalAlignment="Stretch"
-                                                        Click="OnApplyCustomPinClicked" />
-                                            </StackPanel>
-                                        </Flyout>
-                                    </Button.Flyout>
-                                </Button>
+                                    <Button x:Name="EditPinButton"
+                                            Style="{StaticResource VeloxCircleIconButtonStyle}">
+                                        <FontIcon Glyph="&#xE70F;" FontSize="14" />
+                                        <Button.Flyout>
+                                            <Flyout x:Name="CustomPinFlyout">
+                                                <StackPanel Spacing="12" Width="230">
+                                                    <TextBlock x:Name="CustomPinTitleText"
+                                                               Text="自定义 6 位验证码"
+                                                               Style="{StaticResource VeloxSectionTitleTextStyle}" />
+                                                    <TextBox x:Name="CustomPinInput"
+                                                             Style="{StaticResource VeloxSandInputStyle}"
+                                                             MaxLength="6"
+                                                             PlaceholderText="6 位数字" />
+                                                    <Button x:Name="SaveCustomPinButton"
+                                                            Content="保存"
+                                                            Style="{StaticResource VeloxPrimaryCapsuleButtonStyle}"
+                                                            MinHeight="36"
+                                                            HorizontalAlignment="Stretch"
+                                                            Click="OnApplyCustomPinClicked" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                        </Border>
                     </Grid>
 
                     <!-- Understated Single-Line Notice (Shown ONLY when optional host components need setup) -->
@@ -257,12 +265,13 @@
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                         <TextBox x:Name="DeviceSearchInput"
-                                 Width="200"
-                                 MinHeight="36"
-                                 Padding="12,7,12,7"
-                                 CornerRadius="{StaticResource VeloxRadiusPill}"
+                                 Width="220"
+                                 MinHeight="34"
+                                 Padding="12,6,12,6"
+                                 CornerRadius="8"
                                  Background="{ThemeResource VeloxInputBgBrush}"
-                                 BorderThickness="0"
+                                 BorderBrush="{ThemeResource VeloxCardBorderBrush}"
+                                 BorderThickness="1"
                                  PlaceholderText="搜索设备"
                                  TextChanged="OnDeviceFilterChanged" />
                         <Button x:Name="RefreshDevicesButton"
@@ -279,8 +288,8 @@
                     <GridView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsWrapGrid Orientation="Horizontal"
-                                           MaximumRowsOrColumns="3"
-                                           ItemWidth="320" />
+                                           MaximumRowsOrColumns="4"
+                                           ItemWidth="356" />
                         </ItemsPanelTemplate>
                     </GridView.ItemsPanel>
                 </GridView>

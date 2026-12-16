@@ -7,7 +7,7 @@ import {
 export type BadgeTone = VeloxBadgeTone;
 
 /**
- * Semantic status pill backed by VeloxStatusBadge (RokBot Sand soft fills).
+ * Semantic status pill backed by VeloxStatusBadge.
  */
 @Component
 export struct StatusBadge {
@@ -15,15 +15,13 @@ export struct StatusBadge {
   @Prop tone: BadgeTone = 'neutral';
   @Prop showDot: boolean = false;
   @Prop compact: boolean = false;
-  @Prop forceDark: boolean = false;
 
   build() {
     VeloxStatusBadge({
       label: this.label,
       tone: this.tone,
       showDot: this.showDot,
-      compact: this.compact,
-      forceDark: this.forceDark
+      compact: this.compact
     })
   }
 }

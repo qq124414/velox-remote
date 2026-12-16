@@ -1,5 +1,4 @@
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
@@ -7,11 +6,10 @@ import {
   resolveFpsHealth,
   resolveLossHealth,
   resolveRttHealth,
-  resolveVeloxPalette,
   TelemetryChip,
   VeloxBadgeTone,
   VeloxCircleIconButton,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxIcon,
   VeloxLanguageMode,
   VeloxMotion,
@@ -55,11 +53,9 @@ const DISPLAY_PRESET_SPECS: DisplayPresetSpec[] = [
 ];
 
 /**
- * Liquid-Glass Magnetic Edge-Snapping Floating Pill & Grouped 1st-Level Quick Control Drawer
- * (docs/DESIGN_SYSTEM.md §7.3 B).
- * Grouped cleanly into: Header/Telemetry, 画面 (Display + real Monitor names + 多屏同显),
- * 操控 (Trackpad/Direct/Keymap, Soft Keyboard, Keymap Editor, Gyro Assist, Cmd↔Ctrl Swap),
- * and 工具 (Screenshot, Recording w/ live red dot, Voice Talk, Remote Power ▾, Clipboard, Hotkeys, Disconnect).
+ * Liquid-Glass Magnetic Edge-Snapping Floating Pill & Quick Control Drawer.
+ * Uses official geometryTransition morph, responsiveSpringMotion drag, NumericTextTransition,
+ * official ArkUI SegmentButton, native AlertDialog for destructive power actions, and 24vp corners.
  */
 @Component
 export struct FloatingHud {
@@ -107,7 +103,6 @@ export struct FloatingHud {
   @State private virtualDisplayEnabled: boolean = false;
   @State private privacyBlankEnabled: boolean = false;
   @State private voiceMode: VoiceAudioMode = 'listen';
-  @State private pendingPowerAction: VxPowerAction | null = null;
 
   private idleTimerId: number = -1;
   private readonly pillWidthVp: number = 114;
@@ -123,12 +118,19 @@ export struct FloatingHud {
     this.clearIdleTimer();
   }
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette('dark', true);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1500): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private syncFlagsFromTelemetry(): void {
@@ -152,7 +154,7 @@ export struct FloatingHud {
 
   private wakePillAndRescheduleFade(): void {
     this.clearIdleTimer();
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.pillOpacity = 1.0;
     });
     this.scheduleIdleFade();
@@ -162,7 +164,7 @@ export struct FloatingHud {
     this.clearIdleTimer();
     this.idleTimerId = setTimeout(() => {
       if (!this.hudExpanded && !this.isDragging) {
-        animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+        this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
           this.pillOpacity = this.idleOpacity;
         });
       }
@@ -186,7 +188,7 @@ export struct FloatingHud {
       targetX = safeMaxX;
     }
 
-    animateTo({ curve: VeloxMotion.DOCK_SNAP }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.DOCK_SNAP }, () => {
       this.pillX = targetX;
       this.pillY = clampedY;
     });
@@ -197,9 +199,8 @@ export struct FloatingHud {
     if (expand) {
       this.syncFlagsFromTelemetry();
     }
-    animateTo({ curve: VeloxMotion.drawerSpring }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.drawerSpring }, () => {
       this.hudExpanded = expand;
-      this.pendingPowerAction = null;
     });
   }
 
@@ -289,7 +290,7 @@ export struct FloatingHud {
     const height: number = spec.height > 0 ? spec.height : Math.max(720, Math.round(this.nativePixelHeight));
     const hz: number = spec.hz;
 
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.selectedPresetId = nextPresetId;
       this.activeMonitor = nextMonitor;
       this.hdrEnabled = nextHdr;
@@ -314,22 +315,22 @@ export struct FloatingHud {
     if (this.voiceMode === 'listen') {
       const granted: boolean = await this.requestMicrophonePermission();
       if (!granted) {
-        promptAction.showToast({ message: this.t('stream.mic_perm_needed'), duration: 1800 });
+        this.showToast(this.t('stream.mic_perm_needed'), 1800);
         return;
       }
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.voiceMode = 'talk';
       });
       veloxCore.setLocalAudioMuted(false);
       veloxCore.configureAudio(false, true);
     } else if (this.voiceMode === 'talk') {
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.voiceMode = 'mute';
       });
       veloxCore.setLocalAudioMuted(true);
       veloxCore.configureAudio(true, false);
     } else {
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.voiceMode = 'listen';
       });
       veloxCore.setLocalAudioMuted(false);
@@ -360,7 +361,7 @@ export struct FloatingHud {
   }
 
   private switchInputMode(mode: StreamInputMode): void {
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.inputMode = mode;
       if (mode !== 'keymap') {
         this.keymapEditMode = false;
@@ -375,28 +376,33 @@ export struct FloatingHud {
 
   private triggerPowerAction(action: VxPowerAction): void {
     if (action === VxPowerAction.REBOOT || action === VxPowerAction.SHUTDOWN) {
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-        this.pendingPowerAction = action;
+      const isReboot: boolean = action === VxPowerAction.REBOOT;
+      this.getUIContext().showAlertDialog({
+        title: this.t('hud.power.menu'),
+        message: isReboot ? this.t('hud.power.confirm_reboot') : this.t('hud.power.confirm_shutdown'),
+        autoCancel: true,
+        primaryButton: {
+          value: this.t('files.queue.cancel'),
+          action: () => {}
+        },
+        secondaryButton: {
+          value: isReboot ? this.t('hud.power.reboot') : this.t('hud.power.shutdown'),
+          fontColor: VeloxColor.danger,
+          action: () => {
+            veloxCore.sendPowerAction(action);
+            this.showToast(this.t('hud.power.sent'), 1400);
+          }
+        }
       });
       return;
     }
     veloxCore.sendPowerAction(action);
-    promptAction.showToast({ message: this.t('hud.power.sent'), duration: 1400 });
-  }
-
-  private confirmPendingPowerAction(): void {
-    if (this.pendingPowerAction !== null) {
-      veloxCore.sendPowerAction(this.pendingPowerAction);
-      promptAction.showToast({ message: this.t('hud.power.sent'), duration: 1400 });
-    }
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-      this.pendingPowerAction = null;
-    });
+    this.showToast(this.t('hud.power.sent'), 1400);
   }
 
   private sendCombo(label: string, keyCodes: number[], modifiers: number): void {
     veloxCore.sendComboKeys(keyCodes, modifiers);
-    promptAction.showToast({ message: `${this.t('stream.hotkey_sent')}: ${label}`, duration: 1100 });
+    this.showToast(`${this.t('stream.hotkey_sent')}: ${label}`, 1100);
   }
 
   @Builder
@@ -409,7 +415,7 @@ export struct FloatingHud {
       MenuItem({ content: this.t('hud.power.reboot') })
         .onClick(() => this.triggerPowerAction(VxPowerAction.REBOOT))
       MenuItem({ content: this.t('hud.power.shutdown') })
-        .contentFontColor(this.getPalette().danger)
+        .contentFontColor(VeloxColor.danger)
         .onClick(() => this.triggerPowerAction(VxPowerAction.SHUTDOWN))
     }
   }
@@ -417,9 +423,9 @@ export struct FloatingHud {
   @Builder
   private buildSectionLabel(title: string) {
     Text(title)
-      .fontSize(11)
+      .fontSize(11.5)
       .fontWeight(FontWeight.Medium)
-      .fontColor(this.getPalette().textSecondary)
+      .fontColor(VeloxColor.textSecondary)
       .width('100%')
   }
 
@@ -430,24 +436,18 @@ export struct FloatingHud {
     isDanger: boolean,
     onTap: () => void
   ) {
-    Button(label, { type: ButtonType.Normal, stateEffect: true })
+    Button(label, { type: ButtonType.ROUNDED_RECTANGLE, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true })
       .height(34)
       .layoutWeight(1)
-      .borderRadius(VeloxRadius.SM)
+      .borderRadius(VeloxRadius.MD)
       .fontSize(12)
       .fontWeight(FontWeight.Medium)
-      .fontColor(active
-        ? (isDanger ? this.getPalette().danger : this.getPalette().blueAccent)
-        : this.getPalette().textPrimary)
-      .backgroundColor(active
-        ? (isDanger ? this.getPalette().dangerSoft : this.getPalette().blueTint)
-        : this.getPalette().glassChip)
+      .fontColor(active ? (isDanger ? VeloxColor.danger : VeloxColor.blueAccent) : VeloxColor.textPrimary)
+      .backgroundColor(active ? (isDanger ? VeloxColor.dangerSoft : VeloxColor.blueTint) : VeloxColor.glassChip)
       .border({
         width: active ? 1.0 : 0.6,
-        color: active
-          ? (isDanger ? this.getPalette().danger : this.getPalette().blueAccent)
-          : this.getPalette().glassChipBorder,
-        radius: VeloxRadius.SM
+        color: active ? (isDanger ? VeloxColor.danger : VeloxColor.blueAccent) : VeloxColor.glassChipBorder,
+        radius: VeloxRadius.MD
       })
       .clickEffect(VeloxMotion.tactileLight())
       .onClick(() => onTap())
@@ -461,43 +461,51 @@ export struct FloatingHud {
     showDangerDot: boolean,
     onTap: () => void
   ) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
+    Button({ type: ButtonType.ROUNDED_RECTANGLE, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true }) {
       Row({ space: 5 }) {
         if (showDangerDot) {
           Circle({ width: 7, height: 7 })
-            .fill(this.getPalette().danger)
+            .fill(VeloxColor.danger)
         } else {
           VeloxIcon({
             name: iconName,
             iconSize: 13,
-            iconColor: active ? this.getPalette().blueAccent : this.getPalette().textPrimary
+            iconColor: active ? VeloxColor.blueAccent : VeloxColor.iconPrimary
           })
         }
         Text(label)
           .fontSize(11.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(showDangerDot
-            ? this.getPalette().danger
-            : (active ? this.getPalette().blueAccent : this.getPalette().textPrimary))
+          .fontColor(showDangerDot ? VeloxColor.danger : (active ? VeloxColor.blueAccent : VeloxColor.textPrimary))
           .maxLines(1)
       }
       .alignItems(VerticalAlign.Center)
     }
-    .height(32)
+    .height(34)
     .layoutWeight(1)
-    .borderRadius(VeloxRadius.SM)
-    .backgroundColor(showDangerDot
-      ? this.getPalette().dangerSoft
-      : (active ? this.getPalette().blueTint : this.getPalette().glassChip))
+    .borderRadius(VeloxRadius.MD)
+    .backgroundColor(showDangerDot ? VeloxColor.dangerSoft : (active ? VeloxColor.blueTint : VeloxColor.glassChip))
     .border({
       width: (active || showDangerDot) ? 1.0 : 0.6,
-      color: showDangerDot
-        ? this.getPalette().danger
-        : (active ? this.getPalette().blueAccent : this.getPalette().glassChipBorder),
-      radius: VeloxRadius.SM
+      color: showDangerDot ? VeloxColor.danger : (active ? VeloxColor.blueAccent : VeloxColor.glassChipBorder),
+      radius: VeloxRadius.MD
     })
     .clickEffect(VeloxMotion.tactileLight())
     .onClick(() => onTap())
+  }
+
+  @Builder
+  private buildHotkeyChip(label: string, onTap: () => void) {
+    Button(label, { type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true })
+      .height(28)
+      .padding({ left: 10, right: 10 })
+      .margin({ right: 6, bottom: 6 })
+      .fontSize(11)
+      .fontColor(VeloxColor.textSecondary)
+      .backgroundColor(VeloxColor.glassChip)
+      .border({ width: 0.5, color: VeloxColor.glassChipBorder, radius: VeloxRadius.PILL })
+      .clickEffect(VeloxMotion.tactileLight())
+      .onClick(() => onTap())
   }
 
   @Builder
@@ -505,34 +513,39 @@ export struct FloatingHud {
     Row({ space: 6 }) {
       Circle({ width: 7, height: 7 })
         .fill(this.isRecording || this.privacyBlankEnabled
-          ? this.getPalette().danger
-          : (this.telemetry.reconnecting ? this.getPalette().warning : this.getPalette().success))
+          ? VeloxColor.danger
+          : (this.telemetry.reconnecting ? VeloxColor.warning : VeloxColor.success))
 
-      Text(`${Math.round(this.telemetry.currentFps)} FPS`)
+      Text(`${Math.round(this.telemetry.currentFps)}`)
         .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.getPalette().textPrimary)
+        .fontColor(VeloxColor.textPrimary)
         .fontFeature(VeloxTypography.TABULAR_NUMS)
+        .contentTransition(VeloxMotion.numericFlip())
+
+      Text('FPS')
+        .fontSize(10.5)
+        .fontColor(VeloxColor.textSecondary)
 
       Text('·')
         .fontSize(12)
-        .fontColor(this.getPalette().textTertiary)
+        .fontColor(VeloxColor.textTertiary)
 
       Text(`${Math.round(this.telemetry.networkRttMs)}ms`)
         .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.telemetry.networkRttMs < 15
-          ? this.getPalette().success
+          ? VeloxColor.success
           : this.telemetry.networkRttMs <= 45
-            ? this.getPalette().warning
-            : this.getPalette().danger)
+            ? VeloxColor.warning
+            : VeloxColor.danger)
         .fontFeature(VeloxTypography.TABULAR_NUMS)
     }
     .height(this.pillHeightVp)
     .constraintSize({ minWidth: this.pillWidthVp })
     .padding({ left: 12, right: 12 })
     .borderRadius(VeloxRadius.PILL)
-    .backgroundColor(this.getPalette().glassFloating)
+    .backgroundColor(VeloxColor.glassFloating)
     .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, {
       colorMode: ThemeColorMode.DARK,
       adaptiveColor: AdaptiveColor.DEFAULT,
@@ -540,17 +553,18 @@ export struct FloatingHud {
     })
     .border({
       width: 0.6,
-      color: this.privacyBlankEnabled || this.isRecording ? this.getPalette().danger : this.getPalette().glassBorder,
+      color: this.privacyBlankEnabled || this.isRecording ? VeloxColor.danger : VeloxColor.glassBorder,
       radius: VeloxRadius.PILL
     })
     .shadow({
       radius: 18,
-      color: this.getPalette().glassShadow,
+      color: VeloxColor.glassShadow,
       offsetX: 0,
       offsetY: 6
     })
+    .clip(true)
     .opacity(this.pillOpacity)
-    .geometryTransition(VeloxMotion.HUD_GEOMETRY_ID)
+    .geometryTransition(VeloxMotion.HUD_GEOMETRY_ID, { follow: true })
     .position({ x: this.pillX, y: this.pillY })
     .clickEffect(VeloxMotion.tactileLight())
     .onClick(() => {
@@ -565,7 +579,7 @@ export struct FloatingHud {
           this.wakePillAndRescheduleFade();
         })
         .onActionUpdate((evt: GestureEvent) => {
-          animateTo({ curve: VeloxMotion.INTERACTIVE_DRAG }, () => {
+          this.getUIContext().animateTo({ curve: VeloxMotion.INTERACTIVE_DRAG }, () => {
             this.pillX = Math.max(4, Math.min(this.canvasWidthVp - this.pillWidthVp - 4, this.dragStartX + evt.offsetX));
             this.pillY = Math.max(36, Math.min(this.canvasHeightVp - this.pillHeightVp - 24, this.dragStartY + evt.offsetY));
           });
@@ -586,7 +600,7 @@ export struct FloatingHud {
         Text(this.peerLabel.length > 0 ? this.peerLabel : this.t('lobby.device_default_name'))
           .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.getPalette().textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -594,19 +608,17 @@ export struct FloatingHud {
         VeloxStatusBadge({
           label: this.getRouteLabel(this.telemetry.connectionState),
           tone: this.getRouteTone(this.telemetry.connectionState),
-          compact: true,
-          forceDark: true
+          compact: true
         })
 
         VeloxCircleIconButton({
           iconName: 'pin',
-          buttonSize: 30,
+          buttonSize: 32,
           iconSize: 13,
           glass: true,
-          forceDark: true,
           highlighted: this.pinMiniTelemetry,
           onTap: () => {
-            animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+            this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
               this.pinMiniTelemetry = !this.pinMiniTelemetry;
             });
           }
@@ -614,19 +626,17 @@ export struct FloatingHud {
 
         VeloxCircleIconButton({
           iconName: 'fullscreen',
-          buttonSize: 30,
+          buttonSize: 32,
           iconSize: 13,
           glass: true,
-          forceDark: true,
           onTap: () => this.onToggleFullscreen()
         })
 
         VeloxCircleIconButton({
           iconName: 'close',
-          buttonSize: 30,
+          buttonSize: 32,
           iconSize: 13,
           glass: true,
-          forceDark: true,
           onTap: () => this.toggleDrawer(false)
         })
       }
@@ -635,22 +645,24 @@ export struct FloatingHud {
 
       if (this.telemetry.reconnecting) {
         Row({ space: 6 }) {
-          LoadingProgress().width(14).height(14).color(this.getPalette().warning)
+          LoadingProgress().width(14).height(14).color(VeloxColor.warning)
           Text(this.t('hud.status.reconnecting'))
             .fontSize(12)
-            .fontColor(this.getPalette().warning)
+            .fontColor(VeloxColor.warning)
         }
         .width('100%')
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-        .borderRadius(10)
-        .backgroundColor(this.getPalette().warningSoft)
+        .borderRadius(VeloxRadius.SM)
+        .backgroundColor(VeloxColor.warningSoft)
+        .clip(true)
       }
 
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
         TelemetryChip({
           label: this.t('stream.telemetry_fps'),
           value: `${Math.round(this.telemetry.currentFps)}`,
-          health: resolveFpsHealth(this.telemetry.currentFps, this.telemetry.remoteHz)
+          health: resolveFpsHealth(this.telemetry.currentFps, this.telemetry.remoteHz),
+          numericFlip: true
         }).margin({ bottom: 6 })
         TelemetryChip({
           label: this.t('stream.telemetry_enc'),
@@ -680,21 +692,21 @@ export struct FloatingHud {
         TelemetryChip({
           label: this.t('stream.telemetry_fec'),
           value: `${this.telemetry.fecRecoveredFrames}`,
-          health: this.telemetry.fecRecoveredFrames > 0 ? 'info' : 'neutral'
+          health: this.telemetry.fecRecoveredFrames > 0 ? 'info' : 'neutral',
+          numericFlip: true
         }).margin({ bottom: 6 })
       }
       .width('100%')
 
-      Divider().color(this.getPalette().glassBorder).strokeWidth(0.6)
+      Divider().color(VeloxColor.glassBorder).strokeWidth('1px')
 
-      // 2. 画面 (Display)
+      // 2. Display
       this.buildSectionLabel(this.t('hud.section.display'));
 
       VeloxSegmentControl({
         items: this.getPresetItems(),
         selectedId: this.selectedPresetId,
         glass: true,
-        forceDark: true,
         compact: true,
         onSelect: (id: string) => this.applyDisplayConfig(id)
       })
@@ -704,7 +716,6 @@ export struct FloatingHud {
           items: this.getMonitorItems(),
           selectedId: `${this.activeMonitor}`,
           glass: true,
-          forceDark: true,
           compact: true,
           onSelect: (id: string) => this.applyDisplayConfig(undefined, Number(id))
         })
@@ -732,16 +743,15 @@ export struct FloatingHud {
       }
       .width('100%')
 
-      Divider().color(this.getPalette().glassBorder).strokeWidth(0.6)
+      Divider().color(VeloxColor.glassBorder).strokeWidth('1px')
 
-      // 3. 操控 (Input)
+      // 3. Input
       this.buildSectionLabel(this.t('hud.section.input'));
 
       VeloxSegmentControl({
         items: this.getInputModeItems(),
         selectedId: this.inputMode,
         glass: true,
-        forceDark: true,
         compact: true,
         onSelect: (id: string) => this.switchInputMode(id as StreamInputMode)
       })
@@ -749,14 +759,14 @@ export struct FloatingHud {
       Row({ space: 6 }) {
         this.buildToolChip('keyboard', this.t('hud.input.softKeyboard'), this.softKeyboardVisible, false, () => {
           this.toggleDrawer(false);
-          animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+          this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
             this.softKeyboardVisible = true;
           });
         });
         this.buildToolChip('sliders', this.t('keymap.editor.title'), this.keymapEditMode, false, () => {
           this.switchInputMode('keymap');
           this.toggleDrawer(false);
-          animateTo({ curve: VeloxMotion.DRAWER }, () => {
+          this.getUIContext().animateTo({ curve: VeloxMotion.DRAWER }, () => {
             this.keymapEditMode = true;
           });
         });
@@ -776,9 +786,9 @@ export struct FloatingHud {
       }
       .width('100%')
 
-      Divider().color(this.getPalette().glassBorder).strokeWidth(0.6)
+      Divider().color(VeloxColor.glassBorder).strokeWidth('1px')
 
-      // 4. 工具 (Tools)
+      // 4. Tools
       this.buildSectionLabel(this.t('hud.section.tools'));
 
       Row({ space: 6 }) {
@@ -799,7 +809,7 @@ export struct FloatingHud {
           this.voiceMode === 'talk',
           false,
           () => {
-            this.cycleVoiceMode();
+            void this.cycleVoiceMode();
           }
         );
       }
@@ -813,137 +823,43 @@ export struct FloatingHud {
         });
         this.buildToolChip('refresh', this.t('stream.keyframe'), false, false, () => {
           veloxCore.requestKeyframe();
-          promptAction.showToast({ message: this.t('stream.keyframe_sent'), duration: 1200 });
+          this.showToast(this.t('stream.keyframe_sent'), 1200);
         });
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
+        Button({ type: ButtonType.ROUNDED_RECTANGLE, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true }) {
           Row({ space: 4 }) {
-            VeloxIcon({ name: 'power', iconSize: 13, iconColor: this.getPalette().textPrimary })
+            VeloxIcon({ name: 'power', iconSize: 13, iconColor: VeloxColor.iconPrimary })
             Text(this.t('hud.power.menu'))
               .fontSize(11.5)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.getPalette().textPrimary)
+              .fontColor(VeloxColor.textPrimary)
               .maxLines(1)
           }
           .alignItems(VerticalAlign.Center)
         }
-        .height(32)
-        .padding({ left: 9, right: 9 })
-        .borderRadius(VeloxRadius.SM)
-        .backgroundColor(this.getPalette().glassChip)
-        .border({ width: 0.6, color: this.getPalette().glassChipBorder, radius: VeloxRadius.SM })
+        .height(34)
+        .padding({ left: 10, right: 10 })
+        .borderRadius(VeloxRadius.MD)
+        .backgroundColor(VeloxColor.glassChip)
+        .border({ width: 0.6, color: VeloxColor.glassChipBorder, radius: VeloxRadius.MD })
         .clickEffect(VeloxMotion.tactileLight())
         .bindMenu(this.buildPowerMenu())
       }
       .width('100%')
 
-      // Destructive Power Confirmation Strip (for Reboot / Shutdown)
-      if (this.pendingPowerAction !== null) {
-        Column({ space: 8 }) {
-          Text(this.pendingPowerAction === VxPowerAction.REBOOT
-            ? this.t('hud.power.confirm_reboot')
-            : this.t('hud.power.confirm_shutdown'))
-            .fontSize(12)
-            .fontColor(this.getPalette().textPrimary)
-          Row({ space: 8 }) {
-            VeloxSecondaryCapsuleButton({
-              label: this.t('files.queue.cancel'),
-              forceDark: true,
-              buttonHeight: 30,
-              fontSizeVal: 12,
-              onTap: () => {
-                animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-                  this.pendingPowerAction = null;
-                });
-              }
-            })
-            VeloxSecondaryCapsuleButton({
-              label: this.pendingPowerAction === VxPowerAction.REBOOT
-                ? this.t('hud.power.reboot')
-                : this.t('hud.power.shutdown'),
-              danger: true,
-              forceDark: true,
-              buttonHeight: 30,
-              fontSizeVal: 12,
-              onTap: () => this.confirmPendingPowerAction()
-            })
-          }
-        }
-        .width('100%')
-        .padding(10)
-        .borderRadius(VeloxRadius.SM)
-        .backgroundColor(this.getPalette().dangerSoft)
-      }
-
       Flex({ wrap: FlexWrap.Wrap }) {
-        Button('Ctrl+Alt+Del', { type: ButtonType.Normal, stateEffect: true })
-          .height(26)
-          .padding({ left: 8, right: 8 })
-          .margin({ right: 6, bottom: 6 })
-          .borderRadius(VeloxRadius.XS)
-          .fontSize(11)
-          .fontColor(this.getPalette().textSecondary)
-          .backgroundColor(this.getPalette().glassChip)
-          .border({ width: 0.5, color: this.getPalette().glassChipBorder, radius: VeloxRadius.XS })
-          .clickEffect(VeloxMotion.tactileLight())
-          .onClick(() => this.sendCombo('Ctrl+Alt+Del', [0x2E], VxKeyModifier.CTRL | VxKeyModifier.ALT))
-
-        Button('Win+D', { type: ButtonType.Normal, stateEffect: true })
-          .height(26)
-          .padding({ left: 8, right: 8 })
-          .margin({ right: 6, bottom: 6 })
-          .borderRadius(VeloxRadius.XS)
-          .fontSize(11)
-          .fontColor(this.getPalette().textSecondary)
-          .backgroundColor(this.getPalette().glassChip)
-          .border({ width: 0.5, color: this.getPalette().glassChipBorder, radius: VeloxRadius.XS })
-          .clickEffect(VeloxMotion.tactileLight())
-          .onClick(() => this.sendCombo('Win+D', [0x44], VxKeyModifier.META))
-
-        Button('Alt+Tab', { type: ButtonType.Normal, stateEffect: true })
-          .height(26)
-          .padding({ left: 8, right: 8 })
-          .margin({ right: 6, bottom: 6 })
-          .borderRadius(VeloxRadius.XS)
-          .fontSize(11)
-          .fontColor(this.getPalette().textSecondary)
-          .backgroundColor(this.getPalette().glassChip)
-          .border({ width: 0.5, color: this.getPalette().glassChipBorder, radius: VeloxRadius.XS })
-          .clickEffect(VeloxMotion.tactileLight())
-          .onClick(() => this.sendCombo('Alt+Tab', [0x09], VxKeyModifier.ALT))
-
-        Button('Cmd+Space', { type: ButtonType.Normal, stateEffect: true })
-          .height(26)
-          .padding({ left: 8, right: 8 })
-          .margin({ right: 6, bottom: 6 })
-          .borderRadius(VeloxRadius.XS)
-          .fontSize(11)
-          .fontColor(this.getPalette().textSecondary)
-          .backgroundColor(this.getPalette().glassChip)
-          .border({ width: 0.5, color: this.getPalette().glassChipBorder, radius: VeloxRadius.XS })
-          .clickEffect(VeloxMotion.tactileLight())
-          .onClick(() => this.sendCombo('Cmd+Space', [0x20], VxKeyModifier.META))
-
-        Button('Esc', { type: ButtonType.Normal, stateEffect: true })
-          .height(26)
-          .padding({ left: 8, right: 8 })
-          .margin({ bottom: 6 })
-          .borderRadius(VeloxRadius.XS)
-          .fontSize(11)
-          .fontColor(this.getPalette().textSecondary)
-          .backgroundColor(this.getPalette().glassChip)
-          .border({ width: 0.5, color: this.getPalette().glassChipBorder, radius: VeloxRadius.XS })
-          .clickEffect(VeloxMotion.tactileLight())
-          .onClick(() => this.sendCombo('Esc', [0x1B], 0))
+        this.buildHotkeyChip('Ctrl+Alt+Del', () => this.sendCombo('Ctrl+Alt+Del', [0x2E], VxKeyModifier.CTRL | VxKeyModifier.ALT));
+        this.buildHotkeyChip('Win+D', () => this.sendCombo('Win+D', [0x44], VxKeyModifier.META));
+        this.buildHotkeyChip('Alt+Tab', () => this.sendCombo('Alt+Tab', [0x09], VxKeyModifier.ALT));
+        this.buildHotkeyChip('Cmd+Space', () => this.sendCombo('Cmd+Space', [0x20], VxKeyModifier.META));
+        this.buildHotkeyChip('Esc', () => this.sendCombo('Esc', [0x1B], 0));
       }
       .width('100%')
 
-      // Footer Disconnect CTA
       VeloxSecondaryCapsuleButton({
         label: this.t('stream.disconnect'),
         danger: true,
-        forceDark: true,
         fullWidth: true,
-        buttonHeight: 38,
+        buttonHeight: 40,
         onTap: () => {
           this.toggleDrawer(false);
           this.onDisconnect();
@@ -953,74 +869,78 @@ export struct FloatingHud {
     .width(this.currentBreakpoint === 'sm' ? Math.min(this.canvasWidthVp * 0.92, 360) : 348)
     .padding(VeloxSpacing.LG)
     .borderRadius(VeloxRadius.LG)
-    .backgroundColor(this.getPalette().glassFloating)
+    .backgroundColor(VeloxColor.glassFloating)
     .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, {
       colorMode: ThemeColorMode.DARK,
       adaptiveColor: AdaptiveColor.DEFAULT,
       scale: 1.0
     })
     .border({
-      width: 0.8,
-      color: this.getPalette().glassBorder,
+      width: 0.6,
+      color: VeloxColor.glassBorder,
       radius: VeloxRadius.LG
     })
     .shadow({
       radius: 26,
-      color: this.getPalette().glassShadow,
+      color: VeloxColor.glassShadow,
       offsetX: 0,
       offsetY: 10
     })
-    .geometryTransition(VeloxMotion.HUD_GEOMETRY_ID)
+    .clip(true)
+    .geometryTransition(VeloxMotion.HUD_GEOMETRY_ID, { follow: true })
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      // Subtle Sand Reconnecting Pill when auto-reconnecting in collapsed state
       if (this.telemetry.reconnecting && !this.hudExpanded) {
         Row({ space: 6 }) {
-          LoadingProgress().width(12).height(12).color(this.getPalette().warning)
+          LoadingProgress().width(12).height(12).color(VeloxColor.warning)
           Text(this.t('hud.status.reconnecting'))
             .fontSize(11.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.getPalette().warning)
+            .fontColor(VeloxColor.warning)
         }
         .padding({ left: 12, right: 12, top: 6, bottom: 6 })
         .borderRadius(VeloxRadius.PILL)
-        .backgroundColor(this.getPalette().warningSoft)
-        .border({ width: 0.6, color: this.getPalette().warning, radius: VeloxRadius.PILL })
+        .backgroundColor(VeloxColor.warningSoft)
+        .border({ width: 0.6, color: VeloxColor.warning, radius: VeloxRadius.PILL })
+        .clip(true)
         .position({ x: Math.max(12, (this.canvasWidthVp - 180) / 2), y: 14 })
         .hitTestBehavior(HitTestMode.None)
+        .transition(VeloxMotion.expandRevealTransition())
       }
 
-      // Optional Pinned Non-Interactive Mini Telemetry Badge
       if (this.pinMiniTelemetry && !this.hudExpanded) {
         Row({ space: 6 }) {
           Text(`${Math.round(this.telemetry.currentFps)} FPS`)
             .fontSize(11)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.getPalette().success)
+            .fontColor(VeloxColor.success)
             .fontFeature(VeloxTypography.TABULAR_NUMS)
           Text('·')
             .fontSize(11)
-            .fontColor(this.getPalette().textTertiary)
+            .fontColor(VeloxColor.textTertiary)
           Text(`${this.telemetry.networkRttMs.toFixed(1)}ms`)
             .fontSize(11)
-            .fontColor(this.getPalette().textPrimary)
+            .fontColor(VeloxColor.textPrimary)
             .fontFeature(VeloxTypography.TABULAR_NUMS)
           Text('·')
             .fontSize(11)
-            .fontColor(this.getPalette().textTertiary)
+            .fontColor(VeloxColor.textTertiary)
           Text(`${this.telemetry.bitrateMbps.toFixed(1)} Mbps`)
             .fontSize(11)
-            .fontColor(this.getPalette().textSecondary)
+            .fontColor(VeloxColor.textSecondary)
             .fontFeature(VeloxTypography.TABULAR_NUMS)
         }
         .padding({ left: 10, right: 10, top: 5, bottom: 5 })
         .borderRadius(VeloxRadius.PILL)
-        .backgroundColor(this.getPalette().glassFloating)
-        .border({ width: 0.6, color: this.getPalette().glassBorder, radius: VeloxRadius.PILL })
+        .backgroundColor(VeloxColor.glassFloating)
+        .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, { colorMode: ThemeColorMode.DARK })
+        .border({ width: 0.6, color: VeloxColor.glassBorder, radius: VeloxRadius.PILL })
+        .clip(true)
         .position({ x: 14, y: 14 })
         .hitTestBehavior(HitTestMode.None)
+        .transition(VeloxMotion.inlineCardTransition())
       }
 
       if (this.hudExpanded) {
@@ -1028,7 +948,8 @@ export struct FloatingHud {
           Column()
             .width('100%')
             .height('100%')
-            .backgroundColor('rgba(0, 0, 0, 0.28)')
+            .backgroundColor(VeloxColor.overlayScrim)
+            .transition(TransitionEffect.OPACITY.animation({ curve: VeloxMotion.SNAPPY }))
             .onClick(() => {
               this.toggleDrawer(false);
             })
@@ -1037,6 +958,7 @@ export struct FloatingHud {
             this.buildExpandedDrawer();
           }
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
           .constraintSize({ maxHeight: Math.max(280, this.canvasHeightVp - 40) })
         }
         .width('100%')

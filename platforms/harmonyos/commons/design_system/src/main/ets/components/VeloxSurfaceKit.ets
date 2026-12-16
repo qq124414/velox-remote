@@ -1,28 +1,21 @@
 import {
-  APP_STORAGE_SYSTEM_DARK,
-  APP_STORAGE_THEME_MODE,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxRadius,
   VeloxSpacing,
-  VeloxThemeMode,
   VeloxTypography
 } from '../tokens/VeloxTokens';
 import { VeloxMotion } from '../motion/VeloxMotion';
-import { resolveVeloxSymbol, VeloxIcon } from './VeloxIcon';
+import { resolveVeloxSymbol, VeloxIcon, VeloxSymbolEffectKind } from './VeloxIcon';
 export { VeloxSegmentControl, VeloxSegmentItem } from './VeloxSegmentControl';
 
 export type VeloxBadgeTone = 'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger';
 
 /**
- * Tactile circular icon button modeled on RokCircleIconButton.
- * 36-38vp circle, GPU SymbolGlyph, 0.8vp hairline border or liquid-glass style, ClickEffectLevel.LIGHT.
+ * Native HarmonyOS circular icon button backed by ButtonType.Circle, ButtonStyleMode,
+ * ButtonRole, SymbolEffect, ClickEffect, and HoverEffect.
  */
 @Component
 export struct VeloxCircleIconButton {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop iconName: string = 'refresh';
   @Prop buttonSize: number = 36;
   @Prop iconSize: number = 16;
@@ -30,89 +23,79 @@ export struct VeloxCircleIconButton {
   @Prop highlighted: boolean = false;
   @Prop danger: boolean = false;
   @Prop glass: boolean = false;
-  @Prop forceDark: boolean = false;
   @Prop loading: boolean = false;
   @Prop buttonEnabled: boolean = true;
-  @Prop rotationAngle: number = 0;
+  @Prop effectKind: VeloxSymbolEffectKind = 'none';
+  @Prop effectTrigger: number = -1;
 
   onTap: () => void = () => {};
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDark) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
-  private resolvedIconColor(p: VeloxColorPalette): string {
+  private resolvedIconColor(): ResourceColor {
     if (this.danger) {
-      return p.danger;
+      return VeloxColor.danger;
     }
     if (this.highlighted) {
-      return p.blueAccent;
+      return VeloxColor.blueAccent;
     }
-    return p.textPrimary;
+    return VeloxColor.iconPrimary;
   }
 
-  private resolvedBgColor(p: VeloxColorPalette): string {
+  private resolvedBgColor(): ResourceColor {
     if (this.danger) {
-      return p.dangerSoft;
+      return VeloxColor.dangerSoft;
     }
     if (this.highlighted) {
-      return p.blueTint;
+      return VeloxColor.blueTint;
     }
-    return this.glass ? p.glassFloating : p.cardBg;
+    return this.glass ? VeloxColor.glassFloating : VeloxColor.inputBg;
   }
 
-  private resolvedBorderColor(p: VeloxColorPalette): string {
-    if (this.danger) {
-      return p.danger;
+  private buildSymbolEffect(): SymbolEffect {
+    if (this.effectKind === 'bounce') {
+      return VeloxMotion.symbolBounce();
     }
-    if (this.highlighted) {
-      return p.blueAccent;
+    if (this.effectKind === 'replace') {
+      return VeloxMotion.symbolReplace();
     }
-    return this.glass ? p.glassBorder : p.cardBorder;
+    if (this.effectKind === 'scale') {
+      return VeloxMotion.symbolScale();
+    }
+    return new SymbolEffect();
   }
 
   build() {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
+    Button({
+      type: ButtonType.Circle,
+      buttonStyle: ButtonStyleMode.NORMAL,
+      role: this.danger ? ButtonRole.ERROR : ButtonRole.NORMAL,
+      stateEffect: true
+    }) {
       if (this.loading) {
         LoadingProgress()
           .width(this.iconSize)
           .height(this.iconSize)
-          .color(this.highlighted ? this.getPalette().blueAccent : this.getPalette().textSecondary)
+          .color(this.highlighted ? VeloxColor.blueAccent : VeloxColor.iconSecondary)
       } else {
         SymbolGlyph(resolveVeloxSymbol(this.iconName))
           .fontSize(this.iconSize)
-          .fontColor([this.resolvedIconColor(this.getPalette())])
+          .fontColor([this.resolvedIconColor()])
           .fontWeight(this.iconWeight)
           .renderingStrategy(SymbolRenderingStrategy.SINGLE)
-          .rotate({ angle: this.rotationAngle })
+          .symbolEffect(this.buildSymbolEffect(), this.effectKind === 'none' ? -1 : this.effectTrigger)
       }
     }
     .width(this.buttonSize)
     .height(this.buttonSize)
-    .backgroundColor(this.resolvedBgColor(this.getPalette()))
-    .backgroundBlurStyle(this.glass ? BlurStyle.COMPONENT_ULTRA_THIN : BlurStyle.NONE,
-      this.glass ? {
-        colorMode: this.getPalette().isDark ? ThemeColorMode.DARK : ThemeColorMode.LIGHT,
-        adaptiveColor: AdaptiveColor.DEFAULT,
-        scale: 1.0
-      } : undefined)
-    .border({
-      width: this.highlighted ? 1.0 : (this.glass ? 0.6 : 0.8),
-      color: this.resolvedBorderColor(this.getPalette()),
-      radius: VeloxRadius.PILL
-    })
-    .shadow(this.glass ? {
-      radius: 16,
-      color: this.getPalette().glassShadow,
-      offsetX: 0,
-      offsetY: 4
-    } : undefined)
+    .backgroundColor(this.resolvedBgColor())
+    .backgroundBlurStyle(
+      this.glass ? BlurStyle.COMPONENT_ULTRA_THIN : BlurStyle.NONE,
+      this.glass ? { colorMode: ThemeColorMode.SYSTEM, adaptiveColor: AdaptiveColor.DEFAULT, scale: 1.0 } : undefined
+    )
+    .border(this.glass ? { width: 0.6, color: VeloxColor.glassBorder, radius: VeloxRadius.PILL } : undefined)
     .enabled(this.buttonEnabled && !this.loading)
     .opacity(this.buttonEnabled ? 1.0 : 0.45)
     .clickEffect(VeloxMotion.tactileLight())
+    .hoverEffect(HoverEffect.Highlight)
     .onClick(() => {
       this.onTap();
     })
@@ -120,45 +103,39 @@ export struct VeloxCircleIconButton {
 }
 
 /**
- * Monochrome high-contrast capsule CTA (#141414 in Light, #F5F5F7 in Dark),
- * zero neon gradients, with native LoadingProgress support.
+ * Native HarmonyOS emphasized capsule CTA using official ButtonStyleMode.EMPHASIZED & ButtonRole.
  */
 @Component
 export struct VeloxPrimaryCapsuleButton {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop label: string = '';
   @Prop loadingLabel: string = '';
   @Prop loading: boolean = false;
   @Prop danger: boolean = false;
-  @Prop forceDark: boolean = false;
   @Prop fullWidth: boolean = false;
-  @Prop buttonHeight: number = 42;
+  @Prop buttonHeight: number = 44;
   @Prop buttonEnabled: boolean = true;
 
   onTap: () => void = () => {};
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDark) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   build() {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+    Button({
+      type: ButtonType.Capsule,
+      buttonStyle: ButtonStyleMode.EMPHASIZED,
+      role: this.danger ? ButtonRole.ERROR : ButtonRole.NORMAL,
+      controlSize: this.buttonHeight <= 36 ? ControlSize.SMALL : ControlSize.NORMAL,
+      stateEffect: true
+    }) {
       Row({ space: VeloxSpacing.SM }) {
         if (this.loading) {
           LoadingProgress()
             .width(16)
             .height(16)
-            .color(this.danger ? '#FFFFFF' : this.getPalette().accentText)
+            .color(VeloxColor.textOnPrimary)
         }
         Text(this.loading && this.loadingLabel.length > 0 ? this.loadingLabel : this.label)
           .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.danger ? '#FFFFFF' : this.getPalette().accentText)
+          .fontColor(VeloxColor.textOnPrimary)
           .maxLines(1)
       }
       .alignItems(VerticalAlign.Center)
@@ -166,10 +143,10 @@ export struct VeloxPrimaryCapsuleButton {
     .width(this.fullWidth ? '100%' : undefined)
     .height(this.buttonHeight)
     .padding({ left: VeloxSpacing.XL, right: VeloxSpacing.XL })
-    .backgroundColor(this.danger ? this.getPalette().danger : this.getPalette().accent)
     .enabled(this.buttonEnabled)
     .opacity(this.buttonEnabled ? 1.0 : 0.48)
     .clickEffect(VeloxMotion.tactileLight())
+    .hoverEffect(HoverEffect.Scale)
     .onClick(() => {
       this.onTap();
     })
@@ -177,15 +154,11 @@ export struct VeloxPrimaryCapsuleButton {
 }
 
 /**
- * Secondary soft capsule button (accentSoft fill, textPrimary foreground, zero heavy outline).
+ * Native HarmonyOS secondary capsule button using official ButtonStyleMode.NORMAL & ButtonRole.
  */
 @Component
 export struct VeloxSecondaryCapsuleButton {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop label: string = '';
-  @Prop forceDark: boolean = false;
   @Prop fullWidth: boolean = false;
   @Prop buttonHeight: number = 34;
   @Prop fontSizeVal: number = 13;
@@ -193,23 +166,23 @@ export struct VeloxSecondaryCapsuleButton {
 
   onTap: () => void = () => {};
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDark) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   build() {
-    Button(this.label, { type: ButtonType.Capsule, stateEffect: true })
+    Button(this.label, {
+      type: ButtonType.Capsule,
+      buttonStyle: ButtonStyleMode.NORMAL,
+      role: this.danger ? ButtonRole.ERROR : ButtonRole.NORMAL,
+      controlSize: this.buttonHeight <= 34 ? ControlSize.SMALL : ControlSize.NORMAL,
+      stateEffect: true
+    })
       .width(this.fullWidth ? '100%' : undefined)
       .height(this.buttonHeight)
       .padding({ left: 16, right: 16 })
       .fontSize(this.fontSizeVal)
       .fontWeight(FontWeight.Medium)
-      .fontColor(this.danger ? this.getPalette().danger : this.getPalette().textPrimary)
-      .backgroundColor(this.danger ? this.getPalette().dangerSoft : this.getPalette().accentSoft)
+      .fontColor(this.danger ? VeloxColor.danger : VeloxColor.textPrimary)
+      .backgroundColor(this.danger ? VeloxColor.dangerSoft : VeloxColor.accentSoft)
       .clickEffect(VeloxMotion.tactileLight())
+      .hoverEffect(HoverEffect.Highlight)
       .onClick(() => {
         this.onTap();
       })
@@ -217,25 +190,18 @@ export struct VeloxSecondaryCapsuleButton {
 }
 
 /**
- * Clean Sand Card container: 16vp radius, 0.8vp hairline cardBorder, zero neon glow.
+ * Official HarmonyOS card container: $r('sys.float.corner_radius_level10') (20vp) continuous card radius,
+ * $r('sys.color.comp_background_list_card') adaptive surface, and strict clip(true).
  */
 @Component
 export struct VeloxSandCard {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop cardPadding: number = VeloxSpacing.LG;
-  @Prop cornerRadius: number = VeloxRadius.CARD;
-  @Prop useGroupedCard: boolean = false;
+  @Prop cornerRadius: Length = VeloxRadius.CARD;
 
   @BuilderParam content: () => void = this.emptyContent;
 
   @Builder
   private emptyContent(): void {
-  }
-
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
   }
 
   build() {
@@ -245,67 +211,52 @@ export struct VeloxSandCard {
     .width('100%')
     .padding(this.cardPadding)
     .borderRadius(this.cornerRadius)
-    .backgroundColor(this.useGroupedCard ? this.getPalette().groupedCard : this.getPalette().cardBg)
-    .border({
-      width: 0.8,
-      color: this.getPalette().cardBorder,
-      radius: this.cornerRadius
-    })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
   }
 }
 
 /**
- * Restrained semantic status pill modeled on RokStatusBadge.
+ * Semantic status pill backed by native HarmonyOS adaptive semantic color resources.
  */
 @Component
 export struct VeloxStatusBadge {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop label: string = '';
   @Prop tone: VeloxBadgeTone = 'neutral';
   @Prop showDot: boolean = false;
   @Prop compact: boolean = false;
-  @Prop forceDark: boolean = false;
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDark) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
-  private getForeground(p: VeloxColorPalette): string {
+  private getForeground(): ResourceColor {
     switch (this.tone) {
       case 'accent':
-        return p.accentText;
+        return VeloxColor.textOnPrimary;
       case 'info':
-        return p.blueAccent;
+        return VeloxColor.blueAccent;
       case 'success':
-        return p.success;
+        return VeloxColor.success;
       case 'warning':
-        return p.warning;
+        return VeloxColor.warning;
       case 'danger':
-        return p.danger;
+        return VeloxColor.danger;
       default:
-        return p.textSecondary;
+        return VeloxColor.textSecondary;
     }
   }
 
-  private getBackground(p: VeloxColorPalette): string {
+  private getBackground(): ResourceColor {
     switch (this.tone) {
       case 'accent':
-        return p.accent;
+        return VeloxColor.accent;
       case 'info':
-        return p.blueTint;
+        return VeloxColor.blueTint;
       case 'success':
-        return p.successSoft;
+        return VeloxColor.successSoft;
       case 'warning':
-        return p.warningSoft;
+        return VeloxColor.warningSoft;
       case 'danger':
-        return p.dangerSoft;
+        return VeloxColor.dangerSoft;
       default:
-        return p.inputBg;
+        return VeloxColor.inputBg;
     }
   }
 
@@ -313,36 +264,34 @@ export struct VeloxStatusBadge {
     Row({ space: 4 }) {
       if (this.showDot) {
         Circle({ width: 6, height: 6 })
-          .fill(this.getForeground(this.getPalette()))
+          .fill(this.getForeground())
       }
       Text(this.label)
-        .fontSize(this.compact ? 11 : 11.5)
+        .fontSize(this.compact ? 11 : 12)
         .fontWeight(FontWeight.Medium)
         .lineHeight(VeloxTypography.CAPTION_BADGE_LINE_HEIGHT)
-        .fontColor(this.getForeground(this.getPalette()))
+        .fontColor(this.getForeground())
         .fontFeature(VeloxTypography.TABULAR_NUMS)
         .maxLines(1)
     }
     .padding({
-      left: this.compact ? 7 : 9,
-      right: this.compact ? 7 : 9,
-      top: this.compact ? 2.5 : 3.5,
-      bottom: this.compact ? 2.5 : 3.5
+      left: this.compact ? 8 : 10,
+      right: this.compact ? 8 : 10,
+      top: this.compact ? 3 : 4,
+      bottom: this.compact ? 3 : 4
     })
     .borderRadius(VeloxRadius.PILL)
-    .backgroundColor(this.getBackground(this.getPalette()))
+    .backgroundColor(this.getBackground())
+    .clip(true)
     .alignItems(VerticalAlign.Center)
   }
 }
 
 /**
- * Clean centered empty-state card modeled on RokEmptyStateCard.
+ * Clean centered empty-state card with official system card radius, clip, and spring entry transition.
  */
 @Component
 export struct VeloxEmptyState {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop iconName: string = 'devices';
   @Prop title: string = '';
   @Prop subtitle: string = '';
@@ -350,29 +299,26 @@ export struct VeloxEmptyState {
 
   onAction: () => void = () => {};
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   build() {
     Column({ space: 10 }) {
       Stack({ alignContent: Alignment.Center }) {
         VeloxIcon({
           name: this.iconName,
           iconSize: 22,
-          iconColor: this.getPalette().textSecondary
+          iconColor: VeloxColor.iconSecondary
         })
       }
-      .width(46)
-      .height(46)
-      .borderRadius(23)
-      .backgroundColor(this.getPalette().inputBg)
+      .width(48)
+      .height(48)
+      .borderRadius(VeloxRadius.PILL)
+      .backgroundColor(VeloxColor.inputBg)
+      .clip(true)
 
       if (this.title.length > 0) {
         Text(this.title)
           .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.getPalette().textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .textAlign(TextAlign.Center)
       }
 
@@ -380,14 +326,14 @@ export struct VeloxEmptyState {
         Text(this.subtitle)
           .fontSize(VeloxTypography.BODY_SECONDARY_SIZE)
           .lineHeight(19)
-          .fontColor(this.getPalette().textSecondary)
+          .fontColor(VeloxColor.textSecondary)
           .textAlign(TextAlign.Center)
       }
 
       if (this.actionLabel.length > 0) {
         VeloxPrimaryCapsuleButton({
           label: this.actionLabel,
-          buttonHeight: 36,
+          buttonHeight: 38,
           onTap: () => {
             this.onAction();
           }
@@ -397,31 +343,25 @@ export struct VeloxEmptyState {
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center)
-    .padding({ left: 20, right: 20, top: 24, bottom: 24 })
-    .backgroundColor(this.getPalette().cardBg)
+    .padding({ left: 20, right: 20, top: 28, bottom: 28 })
+    .backgroundColor(VeloxColor.cardBg)
     .borderRadius(VeloxRadius.CARD)
-    .border({ width: 0.8, color: this.getPalette().cardBorder, radius: VeloxRadius.CARD })
+    .clip(true)
     .transition(VeloxMotion.inlineCardTransition())
   }
 }
 
 /**
- * Calm status indicator dot (green when online, muted neutral when offline).
+ * Calm status indicator dot backed by native adaptive semantic resources.
  */
 @Component
 export struct OnlinePulseDot {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop online: boolean = false;
   @Prop dotSize: number = 8;
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   build() {
     Circle({ width: this.dotSize, height: this.dotSize })
-      .fill(this.online ? this.getPalette().success : this.getPalette().textTertiary)
+      .fill(this.online ? VeloxColor.success : VeloxColor.textTertiary)
+      .animation({ curve: VeloxMotion.SNAPPY })
   }
 }

@@ -2,12 +2,10 @@ import { common } from '@kit.AbilityKit';
 import { displaySync } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
 import { KeyCode } from '@kit.InputKit';
-import { promptAction } from '@kit.ArkUI';
 import {
   APP_STORAGE_LANGUAGE_MODE,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxLanguageMode,
   VeloxMotion,
   VeloxPrimaryCapsuleButton,
@@ -36,10 +34,9 @@ import { FloatingHud, StreamInputMode } from '../components/FloatingHud';
 import { VirtualKeymapOverlay } from '../components/VirtualKeymapOverlay';
 
 /**
- * Screen 3: Full-Bleed Zero-Copy XComponent Streaming Canvas + Separated Hardware Cursor Layer
- * + Full UTF-8 CJK/Symbol IME Input + M-Pencil Stylus + Gyroscope Aiming + Custom Virtual Keymap Editor
- * + Local Screenshot/Recording + Liquid-Glass Floating HUD.
- * Strictly Layer 2 (@velox/feature_stream): imports ONLY @velox/design_system & @velox/core_napi.
+ * Screen 3: Full-Bleed Zero-Copy XComponent Streaming Canvas.
+ * Rendered inside official WithTheme({ colorMode: ThemeColorMode.DARK }) from Index.ets
+ * so all system colors, BlurStyles, Sheets, Menus, and Dialogs automatically render in native Dark Mode.
  */
 @Component
 export struct StreamView {
@@ -71,7 +68,6 @@ export struct StreamView {
   @State private canvasWidthVp: number = 390;
   @State private canvasHeightVp: number = 844;
 
-  // Separated hardware cursor layer state
   @State private cursorVisible: boolean = false;
   @State private cursorX: number = 0;
   @State private cursorY: number = 0;
@@ -134,12 +130,19 @@ export struct StreamView {
     this.capabilitiesAdvertised = true;
   }
 
-  private getDarkGlassPalette(): VeloxColorPalette {
-    return resolveVeloxPalette('dark', true);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1500): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private registerEngineCallbacks(): void {
@@ -150,7 +153,7 @@ export struct StreamView {
       onClipboardImage: (img: VxClipboardImageEvent) => {
         this.inputBridge.applyRemoteClipboardImage(img).then((ok: boolean) => {
           if (ok) {
-            promptAction.showToast({ message: this.t('hud.clipboard.imageReceived'), duration: 1400 });
+            this.showToast(this.t('hud.clipboard.imageReceived'), 1400);
           }
         });
       },
@@ -252,7 +255,7 @@ export struct StreamView {
     this.telemetryTimerId = setInterval(() => {
       const snap: VxTelemetrySnapshot = veloxCore.getTelemetry();
       const mons: VxMonitorInfo[] = veloxCore.pollMonitors();
-      animateTo({ curve: VeloxMotion.TELEMETRY_TICK }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.TELEMETRY_TICK }, () => {
         this.telemetry = snap;
       });
       if (mons.length > 0) {
@@ -282,14 +285,12 @@ export struct StreamView {
   }
 
   private handleCanvasTouch(event: TouchEvent): void {
-    // 1. Intercept Huawei M-Pencil stylus strokes -> vx_client_send_pen
     if (this.inputBridge.handleStylusTouchEvent(event, this.canvasWidthVp, this.canvasHeightVp)) {
       return;
     }
     if (this.inputMode === 'keymap' && this.keymapEditMode) {
       return;
     }
-    // 2. Forward raw multi-touch contacts straight into Rust vx_client_feed_touch
     const mode: VxTouchMode = this.inputMode === 'direct' ? VxTouchMode.DIRECT : VxTouchMode.TRACKPAD;
     const phase: VxTouchPhase = this.mapTouchPhase(event.type);
     const tsMs: number = Math.floor(event.timestamp / 1000000);
@@ -304,12 +305,12 @@ export struct StreamView {
   private toggleGyroAiming(): void {
     if (this.gyroEnabled) {
       this.inputBridge.stopGyroAiming();
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.gyroEnabled = false;
       });
     } else {
       const started: boolean = this.inputBridge.startGyroAiming(VxGyroMode.MOUSE_REL);
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.gyroEnabled = started;
       });
     }
@@ -317,7 +318,7 @@ export struct StreamView {
 
   private toggleSwapCmdCtrl(): void {
     const next: boolean = !this.swapCmdCtrl;
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.swapCmdCtrl = next;
     });
     veloxCore.setKeymapPolicy(next);
@@ -327,20 +328,17 @@ export struct StreamView {
     const ctx = getContext(this) as common.UIAbilityContext;
     const surfaceId: string = this.xComponentController.getXComponentSurfaceId() || VELOX_STREAM_SURFACE_ID;
     const res: CaptureResult = await this.captureHelper.captureSurfaceScreenshot(ctx, surfaceId);
-    promptAction.showToast({
-      message: res.ok ? this.t('hud.tools.screenshotSaved') : this.t('hud.tools.screenshotFailed'),
-      duration: 1600
-    });
+    this.showToast(res.ok ? this.t('hud.tools.screenshotSaved') : this.t('hud.tools.screenshotFailed'), 1600);
   }
 
   private async handleToggleRecording(): Promise<void> {
     if (this.isRecording) {
       const res: CaptureResult = await this.captureHelper.stopRecording();
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.isRecording = false;
       });
       if (res.ok) {
-        promptAction.showToast({ message: this.t('hud.tools.recordSaved'), duration: 1600 });
+        this.showToast(this.t('hud.tools.recordSaved'), 1600);
       }
       return;
     }
@@ -349,18 +347,12 @@ export struct StreamView {
     const h: number = this.telemetry.remoteHeight > 0 ? this.telemetry.remoteHeight : 1080;
     const fps: number = this.telemetry.remoteHz > 0 ? this.telemetry.remoteHz : 60;
     const res: CaptureResult = await this.captureHelper.startRecording(ctx, w, h, fps);
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.isRecording = res.ok;
     });
-    promptAction.showToast({
-      message: res.ok ? this.t('hud.tools.recordStarted') : this.t('hud.tools.recordUnavailable'),
-      duration: 1600
-    });
+    this.showToast(res.ok ? this.t('hud.tools.recordStarted') : this.t('hud.tools.recordUnavailable'), 1600);
   }
 
-  /**
-   * Commits full UTF-8 IME text (Chinese phrases, password symbols @.!#_) via vx_client_send_text.
-   */
   private submitImeDraft(sendEnterAfter: boolean = false): void {
     if (this.imeDraft.length > 0) {
       this.inputBridge.commitImeText(this.imeDraft);
@@ -369,6 +361,18 @@ export struct StreamView {
     if (sendEnterAfter) {
       this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_ENTER);
     }
+  }
+
+  @Builder
+  private buildSpecialKeyChip(label: string, onTap: () => void) {
+    Button(label, { type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true })
+      .height(30)
+      .padding({ left: 12, right: 12 })
+      .fontSize(12)
+      .fontColor(VeloxColor.textPrimary)
+      .backgroundColor(VeloxColor.glassChip)
+      .clickEffect(VeloxMotion.tactileLight())
+      .onClick(() => onTap())
   }
 
   build() {
@@ -382,7 +386,7 @@ export struct StreamView {
       })
         .width('100%')
         .height('100%')
-        .backgroundColor('#000000')
+        .backgroundColor(Color.Black)
         .onTouch((evt: TouchEvent) => {
           this.handleCanvasTouch(evt);
         })
@@ -400,15 +404,15 @@ export struct StreamView {
             .hitTestBehavior(HitTestMode.None)
         } else {
           Circle({ width: 12, height: 12 })
-            .fill('#F5F5F7')
-            .stroke('#141414')
+            .fill(Color.White)
+            .stroke(Color.Black)
             .strokeWidth(1.5)
             .position({ x: this.cursorX, y: this.cursorY })
             .hitTestBehavior(HitTestMode.None)
         }
       }
 
-      // 3. Data-Driven Custom Virtual Keymap Overlay & Translucent Sand Grid Editor
+      // 3. Data-Driven Custom Virtual Keymap Overlay
       if (this.inputMode === 'keymap' && !this.hudExpanded) {
         VirtualKeymapOverlay({
           canvasWidthVp: this.canvasWidthVp,
@@ -420,18 +424,20 @@ export struct StreamView {
         })
       }
 
-      // 4. Full UTF-8 CJK / Password-Symbol IME Soft Keyboard Bar (vx_client_send_text + OHOS special keys)
+      // 4. Full UTF-8 CJK / Password-Symbol IME Soft Keyboard Bar
       if (this.softKeyboardVisible) {
-        Column({ space: 6 }) {
+        Column({ space: 8 }) {
           Row({ space: VeloxSpacing.SM }) {
             TextInput({ placeholder: this.t('stream.kb_placeholder'), text: this.imeDraft })
-              .height(38)
+              .height(40)
               .layoutWeight(1)
               .fontSize(13.5)
-              .fontColor(this.getDarkGlassPalette().textPrimary)
-              .placeholderColor(this.getDarkGlassPalette().textTertiary)
-              .backgroundColor(this.getDarkGlassPalette().inputBg)
-              .borderRadius(10)
+              .fontColor(VeloxColor.textPrimary)
+              .placeholderColor(VeloxColor.textTertiary)
+              .caretColor(VeloxColor.blueAccent)
+              .backgroundColor(VeloxColor.inputBg)
+              .borderRadius(VeloxRadius.INPUT)
+              .cancelButton({ style: CancelButtonStyle.INPUT })
               .onChange((val: string) => {
                 this.imeDraft = val;
               })
@@ -441,8 +447,7 @@ export struct StreamView {
 
             VeloxPrimaryCapsuleButton({
               label: this.t('hud.input.sendTextBtn'),
-              forceDark: true,
-              buttonHeight: 38,
+              buttonHeight: 40,
               onTap: () => {
                 this.submitImeDraft(false);
               }
@@ -450,11 +455,10 @@ export struct StreamView {
 
             VeloxSecondaryCapsuleButton({
               label: this.t('stream.done'),
-              forceDark: true,
-              buttonHeight: 38,
+              buttonHeight: 40,
               onTap: () => {
                 this.submitImeDraft(false);
-                animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+                this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
                   this.softKeyboardVisible = false;
                 });
               }
@@ -463,54 +467,25 @@ export struct StreamView {
           .width('100%')
 
           Row({ space: 6 }) {
-            Button('⌫', { type: ButtonType.Normal, stateEffect: true })
-              .height(28)
-              .padding({ left: 10, right: 10 })
-              .borderRadius(VeloxRadius.XS)
-              .fontSize(12)
-              .fontColor(this.getDarkGlassPalette().textPrimary)
-              .backgroundColor(this.getDarkGlassPalette().glassChip)
-              .onClick(() => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_DEL))
-
-            Button('Tab', { type: ButtonType.Normal, stateEffect: true })
-              .height(28)
-              .padding({ left: 10, right: 10 })
-              .borderRadius(VeloxRadius.XS)
-              .fontSize(11.5)
-              .fontColor(this.getDarkGlassPalette().textPrimary)
-              .backgroundColor(this.getDarkGlassPalette().glassChip)
-              .onClick(() => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_TAB))
-
-            Button('Esc', { type: ButtonType.Normal, stateEffect: true })
-              .height(28)
-              .padding({ left: 10, right: 10 })
-              .borderRadius(VeloxRadius.XS)
-              .fontSize(11.5)
-              .fontColor(this.getDarkGlassPalette().textPrimary)
-              .backgroundColor(this.getDarkGlassPalette().glassChip)
-              .onClick(() => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_ESCAPE))
-
-            Button('Enter', { type: ButtonType.Normal, stateEffect: true })
-              .height(28)
-              .padding({ left: 10, right: 10 })
-              .borderRadius(VeloxRadius.XS)
-              .fontSize(11.5)
-              .fontColor(this.getDarkGlassPalette().textPrimary)
-              .backgroundColor(this.getDarkGlassPalette().glassChip)
-              .onClick(() => this.submitImeDraft(true))
+            this.buildSpecialKeyChip('⌫', () => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_DEL));
+            this.buildSpecialKeyChip('Tab', () => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_TAB));
+            this.buildSpecialKeyChip('Esc', () => this.inputBridge.sendOhosSpecialKey(KeyCode.KEYCODE_ESCAPE));
+            this.buildSpecialKeyChip('Enter', () => this.submitImeDraft(true));
           }
           .width('100%')
         }
         .width('92%')
         .constraintSize({ maxWidth: 480 })
-        .padding(VeloxSpacing.SM)
-        .borderRadius(VeloxRadius.MD)
-        .backgroundColor(this.getDarkGlassPalette().glassFloating)
+        .padding(VeloxSpacing.MD)
+        .borderRadius(VeloxRadius.CARD)
+        .backgroundColor(VeloxColor.glassFloating)
         .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, { colorMode: ThemeColorMode.DARK })
-        .border({ width: 0.8, color: this.getDarkGlassPalette().glassBorder, radius: VeloxRadius.MD })
+        .border({ width: 0.6, color: VeloxColor.glassBorder, radius: VeloxRadius.CARD })
+        .clip(true)
+        .transition(VeloxMotion.floatingPanelTransition())
         .position({
           x: Math.max(12, (this.canvasWidthVp - Math.min(this.canvasWidthVp * 0.92, 480)) / 2),
-          y: this.canvasHeightVp - 104
+          y: this.canvasHeightVp - 114
         })
       }
 
@@ -537,7 +512,7 @@ export struct StreamView {
             const msg: string = kind === 'image'
               ? this.t('hud.clipboard.imageSent')
               : (kind === 'text' ? this.t('stream.clipboard_sent') : this.t('stream.clipboard_empty'));
-            promptAction.showToast({ message: msg, duration: 1500 });
+            this.showToast(msg, 1500);
           });
         },
         onOpenFiles: () => this.onOpenFiles(),
@@ -555,7 +530,7 @@ export struct StreamView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#000000')
+    .backgroundColor(Color.Black)
     .focusable(true)
     .defaultFocus(true)
     .onAreaChange((_oldVal: Area, newVal: Area) => {
@@ -572,7 +547,7 @@ export struct StreamView {
     })
     .onKeyEvent((evt: KeyEvent) => {
       if (evt.keyCode === KeyCode.KEYCODE_ESCAPE && this.hudExpanded && evt.type === KeyType.Down) {
-        animateTo({ curve: VeloxMotion.drawerSpring }, () => {
+        this.getUIContext().animateTo({ curve: VeloxMotion.drawerSpring }, () => {
           this.hudExpanded = false;
         });
         return;

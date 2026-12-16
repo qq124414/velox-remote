@@ -1,13 +1,10 @@
-import {
-  APP_STORAGE_SYSTEM_DARK,
-  APP_STORAGE_THEME_MODE,
-  resolveVeloxPalette,
-  VeloxThemeMode
-} from '../tokens/VeloxTokens';
+import { VeloxColor } from '../tokens/VeloxTokens';
+import { VeloxMotion } from '../motion/VeloxMotion';
+
+export type VeloxSymbolEffectKind = 'none' | 'bounce' | 'replace' | 'scale';
 
 /**
- * Pure HarmonyOS NEXT GPU SymbolGlyph resolver (modeled after RokBot RokIcon.ets).
- * Zero hand-drawn text emoji icons.
+ * Pure HarmonyOS NEXT GPU SymbolGlyph resolver backed by $r('sys.symbol.*').
  */
 export function resolveVeloxSymbol(name: string): Resource {
   switch (name) {
@@ -119,26 +116,32 @@ export function resolveVeloxSymbol(name: string): Resource {
 
 @Component
 export struct VeloxIcon {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop name: string = 'display';
   @Prop iconSize: number = 18;
-  @Prop iconColor: ResourceColor = '';
+  @Prop iconColor: ResourceColor = VeloxColor.iconPrimary;
   @Prop iconWeight: FontWeight = FontWeight.Regular;
+  @Prop effectKind: VeloxSymbolEffectKind = 'none';
+  @Prop effectTrigger: number = -1;
 
-  private resolvedColor(): ResourceColor {
-    if (typeof this.iconColor === 'string' && this.iconColor.length === 0) {
-      return resolveVeloxPalette(this.themeMode, this.systemIsDark).textPrimary;
+  private buildEffect(): SymbolEffect {
+    if (this.effectKind === 'bounce') {
+      return VeloxMotion.symbolBounce();
     }
-    return this.iconColor;
+    if (this.effectKind === 'replace') {
+      return VeloxMotion.symbolReplace();
+    }
+    if (this.effectKind === 'scale') {
+      return VeloxMotion.symbolScale();
+    }
+    return new SymbolEffect();
   }
 
   build() {
     SymbolGlyph(resolveVeloxSymbol(this.name))
       .fontSize(this.iconSize)
-      .fontColor([this.resolvedColor()])
+      .fontColor([this.iconColor])
       .fontWeight(this.iconWeight)
       .renderingStrategy(SymbolRenderingStrategy.SINGLE)
+      .symbolEffect(this.buildEffect(), this.effectKind === 'none' ? -1 : this.effectTrigger)
   }
 }

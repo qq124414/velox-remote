@@ -1,16 +1,12 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo, fileUri, picker } from '@kit.CoreFileKit';
-import { promptAction } from '@kit.ArkUI';
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  APP_STORAGE_THEME_MODE,
   formatByteSize,
-  resolveVeloxPalette,
   VeloxCircleIconButton,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxEmptyState,
   VeloxIcon,
   VeloxLanguageMode,
@@ -21,7 +17,6 @@ import {
   VeloxSegmentItem,
   VeloxSpacing,
   VeloxStatusBadge,
-  VeloxThemeMode,
   VeloxTypography,
   VXL
 } from '@velox/design_system';
@@ -67,18 +62,13 @@ interface BreadcrumbSegment {
 }
 
 /**
- * Screen 4: Bidirectional Remote File Explorer (文件传输) — docs/DESIGN_SYSTEM.md §7.1.
- * - Mobile (sm/md): Segmented 本机 | 远程 SandCard browser
- * - Tablet/PC (lg): Side-by-side dual-pane 本机文件 | 远程文件 browser
- * - Clickable breadcrumb bar, 44vp hairline rows, file & folder push/pull (syncPushPath/syncPullPath),
- *   and collapsible bottom Transfer Queue with pause/resume/cancel (syncControlTransfer).
- * Strictly Layer 2 (@velox/feature_files): imports ONLY @velox/design_system & @velox/core_napi.
+ * Screen 4: Bidirectional Remote File Explorer (文件传输).
+ * Uses official ArkUI SegmentButton, native bindSheet Transfer Queue drawer,
+ * official 20vp card corners, ClickEffect, HoverEffect, and EdgeEffect.Spring.
  */
 @Component
 export struct FileTransferView {
   @StorageProp(APP_STORAGE_BREAKPOINT) currentBreakpoint: string = 'sm';
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
 
@@ -101,6 +91,8 @@ export struct FileTransferView {
 
   @State private liveTransfers: VxTransferRecord[] = [];
   @State private queueExpanded: boolean = false;
+  @State private localRefreshTrigger: number = 0;
+  @State private remoteRefreshTrigger: number = 0;
 
   private pollTimerId: number = -1;
   private lastConnectedFlag: boolean = false;
@@ -124,12 +116,19 @@ export struct FileTransferView {
     this.stopSyncPoller();
   }
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1500): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private isConnected(): boolean {
@@ -234,42 +233,38 @@ export struct FileTransferView {
 
   private pushLocalPath(localPath: string): void {
     if (!this.isConnected()) {
-      promptAction.showToast({ message: this.t('files.connect_first'), duration: 1600 });
+      this.showToast(this.t('files.connect_first'), 1600);
       return;
     }
     const res: VxTransferStartResult = veloxCore.syncPushPath(localPath, this.remoteCurrentPath);
     if (res.status === VxStatus.OK) {
-      animateTo({ curve: VeloxMotion.DRAWER }, () => {
-        this.queueExpanded = true;
-      });
-      promptAction.showToast({ message: this.t('files.upload_started'), duration: 1400 });
+      this.queueExpanded = true;
+      this.showToast(this.t('files.upload_started'), 1400);
     } else {
       const err: string = veloxCore.getLastError();
-      promptAction.showToast({ message: err.length > 0 ? err : this.t('files.send_failed'), duration: 1800 });
+      this.showToast(err.length > 0 ? err : this.t('files.send_failed'), 1800);
     }
   }
 
   private pullRemotePath(remotePath: string): void {
     if (!this.isConnected()) {
-      promptAction.showToast({ message: this.t('files.connect_first'), duration: 1600 });
+      this.showToast(this.t('files.connect_first'), 1600);
       return;
     }
     const targetDir: string = this.receiveDir.length > 0 ? this.receiveDir : this.localCurrentDir;
     const res: VxTransferStartResult = veloxCore.syncPullPath(remotePath, targetDir);
     if (res.status === VxStatus.OK) {
-      animateTo({ curve: VeloxMotion.DRAWER }, () => {
-        this.queueExpanded = true;
-      });
-      promptAction.showToast({ message: this.t('files.download_started'), duration: 1400 });
+      this.queueExpanded = true;
+      this.showToast(this.t('files.download_started'), 1400);
     } else {
       const err: string = veloxCore.getLastError();
-      promptAction.showToast({ message: err.length > 0 ? err : this.t('files.send_failed'), duration: 1800 });
+      this.showToast(err.length > 0 ? err : this.t('files.send_failed'), 1800);
     }
   }
 
   private async pickExternalFilesAndPush(): Promise<void> {
     if (!this.isConnected()) {
-      promptAction.showToast({ message: this.t('files.connect_first'), duration: 1600 });
+      this.showToast(this.t('files.connect_first'), 1600);
       return;
     }
     try {
@@ -308,7 +303,7 @@ export struct FileTransferView {
         this.pushLocalPath(sendPath);
       }
     } catch (_err) {
-      promptAction.showToast({ message: this.t('files.picker_cancelled'), duration: 1400 });
+      this.showToast(this.t('files.picker_cancelled'), 1400);
     }
   }
 
@@ -327,11 +322,11 @@ export struct FileTransferView {
         if (status === VxStatus.OK) {
           this.onChangeReceiveDir(chosenPath);
           this.loadLocalDirectory(chosenPath);
-          promptAction.showToast({ message: this.t('files.dir_updated'), duration: 1500 });
+          this.showToast(this.t('files.dir_updated'), 1500);
         }
       }
     } catch (_err) {
-      promptAction.showToast({ message: this.t('files.dir_unavailable'), duration: 1600 });
+      this.showToast(this.t('files.dir_unavailable'), 1600);
     }
   }
 
@@ -345,7 +340,7 @@ export struct FileTransferView {
       : (pathStr.startsWith(this.localRootDir) ? pathStr.slice(this.localRootDir.length) : pathStr);
     const sep: string = pathStr.includes('\\') ? '\\' : '/';
     const parts: string[] = clean.split(/[\\/]/).filter((s: string) => s.length > 0);
-    let acc: string = isRemote ? (pathStr.startsWith('/') ? '' : '') : this.localRootDir;
+    let acc: string = isRemote ? '' : this.localRootDir;
     for (let i: number = 0; i < parts.length; i++) {
       const part: string = parts[i];
       if (isRemote && i === 0 && part.endsWith(':')) {
@@ -386,14 +381,14 @@ export struct FileTransferView {
     segments: BreadcrumbSegment[],
     onParent: () => void,
     onRefresh: () => void,
-    onSelectPath: (p: string) => void,
+    onSelectPath: (path: string) => void,
     showPickBtn: boolean,
-    p: VeloxColorPalette
+    refreshTrigger: number
   ) {
     Row({ space: VeloxSpacing.SM }) {
       VeloxCircleIconButton({
         iconName: 'arrowUp',
-        buttonSize: 32,
+        buttonSize: 34,
         iconSize: 14,
         onTap: () => onParent()
       })
@@ -405,14 +400,16 @@ export struct FileTransferView {
               if (idx > 0) {
                 Text('/')
                   .fontSize(12)
-                  .fontColor(p.textTertiary)
+                  .fontColor(VeloxColor.textTertiary)
               }
               Text(seg.label)
                 .fontSize(12.5)
                 .fontWeight(idx === segments.length - 1 ? FontWeight.Medium : FontWeight.Regular)
-                .fontColor(idx === segments.length - 1 ? p.textPrimary : p.textSecondary)
-                .padding({ left: 6, right: 6, top: 4, bottom: 4 })
-                .borderRadius(6)
+                .fontColor(idx === segments.length - 1 ? VeloxColor.textPrimary : VeloxColor.textSecondary)
+                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .borderRadius(VeloxRadius.SM)
+                .clickEffect(VeloxMotion.tactileLight())
+                .hoverEffect(HoverEffect.Highlight)
                 .onClick(() => onSelectPath(seg.path))
             }
             .alignItems(VerticalAlign.Center)
@@ -422,16 +419,17 @@ export struct FileTransferView {
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
-      .height(34)
+      .height(36)
       .layoutWeight(1)
       .padding({ left: 8, right: 8 })
-      .borderRadius(10)
-      .backgroundColor(p.inputBg)
+      .borderRadius(VeloxRadius.MD)
+      .backgroundColor(VeloxColor.inputBg)
+      .clip(true)
 
       if (showPickBtn) {
         VeloxCircleIconButton({
           iconName: 'plus',
-          buttonSize: 32,
+          buttonSize: 34,
           iconSize: 14,
           highlighted: true,
           onTap: () => {
@@ -442,8 +440,10 @@ export struct FileTransferView {
 
       VeloxCircleIconButton({
         iconName: 'refresh',
-        buttonSize: 32,
+        buttonSize: 34,
         iconSize: 14,
+        effectKind: 'bounce',
+        effectTrigger: refreshTrigger,
         onTap: () => onRefresh()
       })
     }
@@ -452,19 +452,19 @@ export struct FileTransferView {
   }
 
   @Builder
-  private buildLocalPane(p: VeloxColorPalette) {
+  private buildLocalPane() {
     Column({ space: VeloxSpacing.MD }) {
       Row() {
         Text(this.t('files.pane.local'))
           .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .layoutWeight(1)
 
         VeloxSecondaryCapsuleButton({
           label: this.t('files.change_dir'),
-          buttonHeight: 28,
-          fontSizeVal: 11.5,
+          buttonHeight: 30,
+          fontSizeVal: 12,
           onTap: () => {
             this.pickReceiveFolder();
           }
@@ -476,10 +476,13 @@ export struct FileTransferView {
       this.buildBreadcrumbStrip(
         this.buildBreadcrumbs(this.localCurrentDir, false),
         () => this.navigateLocalParent(),
-        () => this.loadLocalDirectory(this.localCurrentDir),
+        () => {
+          this.localRefreshTrigger += 1;
+          this.loadLocalDirectory(this.localCurrentDir);
+        },
         (target: string) => this.loadLocalDirectory(target),
         true,
-        p
+        this.localRefreshTrigger
       );
 
       if (this.localEntries.length === 0) {
@@ -497,26 +500,26 @@ export struct FileTransferView {
           ForEach(this.localEntries, (entry: LocalFsEntry, idx: number) => {
             Column() {
               if (idx > 0) {
-                Divider().color(p.divider).strokeWidth(0.8)
+                Divider().color(VeloxColor.divider).strokeWidth('1px')
               }
               Row({ space: VeloxSpacing.MD }) {
                 VeloxIcon({
                   name: entry.isDir ? 'folder' : 'doc',
                   iconSize: 20,
-                  iconColor: entry.isDir ? p.blueAccent : p.textSecondary
+                  iconColor: entry.isDir ? VeloxColor.blueAccent : VeloxColor.iconSecondary
                 })
 
                 Column({ space: 2 }) {
                   Text(entry.name)
                     .fontSize(14)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(p.textPrimary)
+                    .fontColor(VeloxColor.textPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                   if (!entry.isDir) {
                     Text(formatByteSize(entry.sizeBytes))
                       .fontSize(12)
-                      .fontColor(p.textTertiary)
+                      .fontColor(VeloxColor.textTertiary)
                       .fontFeature(VeloxTypography.TABULAR_NUMS)
                   }
                 }
@@ -530,7 +533,7 @@ export struct FileTransferView {
 
                 VeloxCircleIconButton({
                   iconName: 'upload',
-                  buttonSize: 32,
+                  buttonSize: 34,
                   iconSize: 14,
                   buttonEnabled: this.isConnected(),
                   onTap: () => {
@@ -539,8 +542,12 @@ export struct FileTransferView {
                 })
               }
               .width('100%')
-              .height(48)
+              .height(50)
+              .padding({ left: 6, right: 4 })
+              .borderRadius(VeloxRadius.SM)
               .alignItems(VerticalAlign.Center)
+              .clickEffect(VeloxMotion.tactileLight())
+              .hoverEffect(HoverEffect.Highlight)
             }
           }, (entry: LocalFsEntry) => `${entry.path}_${entry.sizeBytes}`)
         }
@@ -550,22 +557,23 @@ export struct FileTransferView {
     .width('100%')
     .padding(VeloxSpacing.LG)
     .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(p.cardBg)
-    .border({ width: 0.8, color: p.cardBorder, radius: VeloxRadius.CARD })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
+    .transition(VeloxMotion.inlineCardTransition())
   }
 
   @Builder
-  private buildRemotePane(p: VeloxColorPalette) {
+  private buildRemotePane() {
     Column({ space: VeloxSpacing.MD }) {
       Row() {
         Text(this.t('files.pane.remote'))
           .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .layoutWeight(1)
 
         if (this.remoteLoading) {
-          LoadingProgress().width(16).height(16).color(p.blueAccent)
+          LoadingProgress().width(18).height(18).color(VeloxColor.blueAccent)
         }
       }
       .width('100%')
@@ -581,10 +589,13 @@ export struct FileTransferView {
         this.buildBreadcrumbStrip(
           this.buildBreadcrumbs(this.remoteCurrentPath, true),
           () => this.requestRemoteListing(this.remoteParentPath),
-          () => this.requestRemoteListing(this.remoteCurrentPath),
+          () => {
+            this.remoteRefreshTrigger += 1;
+            this.requestRemoteListing(this.remoteCurrentPath);
+          },
           (target: string) => this.requestRemoteListing(target),
           false,
-          p
+          this.remoteRefreshTrigger
         );
 
         if (this.remoteEntries.length === 0) {
@@ -598,26 +609,26 @@ export struct FileTransferView {
             ForEach(this.remoteEntries, (entry: VxFsEntry, idx: number) => {
               Column() {
                 if (idx > 0) {
-                  Divider().color(p.divider).strokeWidth(0.8)
+                  Divider().color(VeloxColor.divider).strokeWidth('1px')
                 }
                 Row({ space: VeloxSpacing.MD }) {
                   VeloxIcon({
                     name: entry.is_dir ? 'folder' : 'doc',
                     iconSize: 20,
-                    iconColor: entry.is_dir ? p.blueAccent : p.textSecondary
+                    iconColor: entry.is_dir ? VeloxColor.blueAccent : VeloxColor.iconSecondary
                   })
 
                   Column({ space: 2 }) {
                     Text(entry.name)
                       .fontSize(14)
                       .fontWeight(FontWeight.Medium)
-                      .fontColor(p.textPrimary)
+                      .fontColor(VeloxColor.textPrimary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                     if (!entry.is_dir) {
                       Text(formatByteSize(entry.size_bytes))
                         .fontSize(12)
-                        .fontColor(p.textTertiary)
+                        .fontColor(VeloxColor.textTertiary)
                         .fontFeature(VeloxTypography.TABULAR_NUMS)
                     }
                   }
@@ -631,7 +642,7 @@ export struct FileTransferView {
 
                   VeloxCircleIconButton({
                     iconName: 'download',
-                    buttonSize: 32,
+                    buttonSize: 34,
                     iconSize: 14,
                     onTap: () => {
                       this.pullRemotePath(entry.path);
@@ -639,8 +650,12 @@ export struct FileTransferView {
                   })
                 }
                 .width('100%')
-                .height(48)
+                .height(50)
+                .padding({ left: 6, right: 4 })
+                .borderRadius(VeloxRadius.SM)
                 .alignItems(VerticalAlign.Center)
+                .clickEffect(VeloxMotion.tactileLight())
+                .hoverEffect(HoverEffect.Highlight)
               }
             }, (entry: VxFsEntry) => `${entry.path}_${entry.size_bytes}_${entry.modified_unix_ms}`)
           }
@@ -651,24 +666,25 @@ export struct FileTransferView {
     .width('100%')
     .padding(VeloxSpacing.LG)
     .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(p.cardBg)
-    .border({ width: 0.8, color: p.cardBorder, radius: VeloxRadius.CARD })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
+    .transition(VeloxMotion.inlineCardTransition())
   }
 
   @Builder
-  private buildTransferQueueRow(rec: VxTransferRecord, p: VeloxColorPalette) {
-    Column({ space: 6 }) {
+  private buildTransferQueueRow(rec: VxTransferRecord) {
+    Column({ space: 8 }) {
       Row({ space: VeloxSpacing.SM }) {
         VeloxIcon({
           name: rec.direction === 'push' ? 'upload' : 'download',
-          iconSize: 15,
-          iconColor: p.textSecondary
+          iconSize: 16,
+          iconColor: VeloxColor.iconSecondary
         })
 
         Text(rec.name)
-          .fontSize(13)
+          .fontSize(13.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -681,13 +697,13 @@ export struct FileTransferView {
           VeloxStatusBadge({ label: this.t('files.queue.cancelled'), tone: 'neutral', compact: true })
         } else {
           Text(`${Math.round(rec.progress * 100)}% · ${rec.mbps.toFixed(1)} MB/s`)
-            .fontSize(11.5)
-            .fontColor(p.textSecondary)
+            .fontSize(12)
+            .fontColor(VeloxColor.textSecondary)
             .fontFeature(VeloxTypography.TABULAR_NUMS)
 
           VeloxCircleIconButton({
             iconName: rec.state === 'paused' ? 'play' : 'pause',
-            buttonSize: 28,
+            buttonSize: 30,
             iconSize: 12,
             onTap: () => {
               veloxCore.syncControlTransfer(
@@ -699,7 +715,7 @@ export struct FileTransferView {
 
           VeloxCircleIconButton({
             iconName: 'close',
-            buttonSize: 28,
+            buttonSize: 30,
             iconSize: 12,
             danger: true,
             onTap: () => {
@@ -714,104 +730,126 @@ export struct FileTransferView {
       if (rec.state === 'running' || rec.state === 'paused' || rec.state === 'queued') {
         Progress({ value: Math.round(rec.progress * 100), total: 100, type: ProgressType.Linear })
           .width('100%')
-          .height(3)
-          .color(rec.state === 'paused' ? p.warning : p.blueAccent)
-          .backgroundColor(p.inputBg)
-          .style({ strokeWidth: 3 })
+          .height(4)
+          .color(rec.state === 'paused' ? VeloxColor.warning : VeloxColor.blueAccent)
+          .backgroundColor(VeloxColor.inputBg)
+          .style({ strokeWidth: 4 })
       }
     }
     .width('100%')
-    .padding({ top: 6, bottom: 6 })
+    .padding({ left: VeloxSpacing.MD, right: VeloxSpacing.MD, top: 10, bottom: 10 })
   }
 
   @Builder
-  private buildBottomTransferDrawer(p: VeloxColorPalette) {
-    Column({ space: VeloxSpacing.SM }) {
-      // Collapsed / Expandable Summary Bar (48vp)
-      Row({ space: VeloxSpacing.SM }) {
-        Text(this.t('files.queue.title'))
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
-
-        if (this.getActiveTransferCount() > 0) {
-          VeloxStatusBadge({
-            label: `${this.getActiveTransferCount()} ${this.t('files.queue.active_summary')}`,
-            tone: 'info',
-            compact: true
-          })
-        }
-
-        Blank()
-
-        if (this.getAggregateMbps() > 0) {
-          Text(`${this.getAggregateMbps().toFixed(1)} MB/s`)
-            .fontSize(12)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(p.blueAccent)
-            .fontFeature(VeloxTypography.TABULAR_NUMS)
-        }
-
-        VeloxIcon({
-          name: this.queueExpanded ? 'chevronDown' : 'chevronUp',
-          iconSize: 16,
-          iconColor: p.textSecondary
+  private buildTransferQueueSheet() {
+    Column({ space: VeloxSpacing.MD }) {
+      if (this.liveTransfers.length === 0 && this.transfers.length === 0) {
+        VeloxEmptyState({
+          iconName: 'files',
+          title: this.t('files.empty_title'),
+          subtitle: this.t('files.remoteEmpty.subtitle')
         })
-      }
-      .width('100%')
-      .height(40)
-      .alignItems(VerticalAlign.Center)
-      .onClick(() => {
-        animateTo({ curve: VeloxMotion.DRAWER }, () => {
-          this.queueExpanded = !this.queueExpanded;
-        });
-      })
-
-      if (this.queueExpanded) {
-        Divider().color(p.divider).strokeWidth(0.8)
-        if (this.liveTransfers.length === 0 && this.transfers.length === 0) {
-          Text(this.t('files.empty_title'))
-            .fontSize(12.5)
-            .fontColor(p.textSecondary)
-            .padding({ top: 8, bottom: 8 })
-        } else {
-          Scroll() {
-            Column() {
-              ForEach(this.liveTransfers, (rec: VxTransferRecord, idx: number) => {
-                Column() {
-                  if (idx > 0) {
-                    Divider().color(p.divider).strokeWidth(0.6)
-                  }
-                  this.buildTransferQueueRow(rec, p);
-                }
-              }, (rec: VxTransferRecord) => `${rec.transfer_id}_${rec.state}_${Math.round(rec.progress * 100)}`)
-            }
-            .width('100%')
+      } else {
+        List({ space: VeloxSpacing.SM }) {
+          ListItemGroup({ style: ListItemGroupStyle.CARD }) {
+            ForEach(this.liveTransfers, (rec: VxTransferRecord) => {
+              ListItem({ style: ListItemStyle.CARD }) {
+                this.buildTransferQueueRow(rec);
+              }
+            }, (rec: VxTransferRecord) => `${rec.transfer_id}_${rec.state}_${Math.round(rec.progress * 100)}`)
           }
-          .constraintSize({ maxHeight: 200 })
-          .scrollBar(BarState.Auto)
+          .divider({ strokeWidth: '1px', color: VeloxColor.divider, startMargin: 16, endMargin: 16 })
         }
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+        .chainAnimation(true)
       }
     }
     .width('100%')
-    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 4, bottom: 8 })
+    .height('100%')
+    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, bottom: VeloxSpacing.XXL })
+  }
+
+  @Builder
+  private buildTransferQueueBar() {
+    Row({ space: VeloxSpacing.SM }) {
+      Text(this.t('files.queue.title'))
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(VeloxColor.textPrimary)
+
+      if (this.getActiveTransferCount() > 0) {
+        VeloxStatusBadge({
+          label: `${this.getActiveTransferCount()} ${this.t('files.queue.active_summary')}`,
+          tone: 'info',
+          compact: true
+        })
+      }
+
+      Blank()
+
+      if (this.getAggregateMbps() > 0) {
+        Text(`${this.getAggregateMbps().toFixed(1)} MB/s`)
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(VeloxColor.blueAccent)
+          .fontFeature(VeloxTypography.TABULAR_NUMS)
+      }
+
+      VeloxIcon({
+        name: 'chevronUp',
+        iconSize: 16,
+        iconColor: VeloxColor.iconSecondary
+      })
+    }
+    .width('100%')
+    .height(48)
+    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG })
     .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(p.cardBg)
-    .border({ width: 0.8, color: p.cardBorder, radius: VeloxRadius.CARD })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
+    .alignItems(VerticalAlign.Center)
+    .clickEffect(VeloxMotion.tactileLight())
+    .hoverEffect(HoverEffect.Highlight)
+    .onClick(() => {
+      this.queueExpanded = true;
+    })
+    .bindSheet($$this.queueExpanded, this.buildTransferQueueSheet(), {
+      detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+      dragBar: true,
+      blurStyle: BlurStyle.COMPONENT_THICK,
+      title: { title: this.t('files.queue.title') }
+    })
   }
 
   build() {
     Column() {
-      Scroll() {
-        Column({ space: VeloxSpacing.LG }) {
-          // Single-line page heading + connection badge
-          Row() {
-            Text(this.t('files.title'))
-              .fontSize(VeloxTypography.TITLE_PAGE_SIZE)
-              .fontWeight(FontWeight.Bold)
-              .lineHeight(VeloxTypography.TITLE_PAGE_LINE_HEIGHT)
-              .fontColor(this.getPalette().textPrimary)
+      List({ space: VeloxSpacing.MD }) {
+        // Connection status badge + Mobile segment switcher
+        ListItem() {
+          Row({ space: VeloxSpacing.MD }) {
+            if (this.currentBreakpoint !== 'lg') {
+              Column() {
+                VeloxSegmentControl({
+                  items: this.getPaneSegmentItems(),
+                  selectedId: this.activePane,
+                  onSelect: (id: string) => {
+                    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+                      this.activePane = id;
+                    });
+                    if (id === 'remote' && this.isConnected() && this.remoteEntries.length === 0) {
+                      this.requestRemoteListing(this.remoteCurrentPath);
+                    }
+                  }
+                })
+              }
               .layoutWeight(1)
+              .constraintSize({ maxWidth: 280 })
+            } else {
+              Blank()
+            }
 
             VeloxStatusBadge({
               label: this.isConnected()
@@ -823,71 +861,53 @@ export struct FileTransferView {
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
+        }
 
-          if (this.currentBreakpoint === 'lg') {
-            // Dual-pane side-by-side desktop/tablet browser
+        if (this.currentBreakpoint === 'lg') {
+          ListItem() {
             Row({ space: VeloxSpacing.LG }) {
               Column() {
-                this.buildLocalPane(this.getPalette());
+                this.buildLocalPane();
               }
               .layoutWeight(1)
 
               Column() {
-                this.buildRemotePane(this.getPalette());
+                this.buildRemotePane();
               }
               .layoutWeight(1)
             }
             .width('100%')
             .alignItems(VerticalAlign.Top)
-          } else {
-            // Segmented mobile/foldable browser (本机 | 远程)
-            VeloxSegmentControl({
-              items: this.getPaneSegmentItems(),
-              selectedId: this.activePane,
-              onSelect: (id: string) => {
-                this.activePane = id;
-                if (id === 'remote' && this.isConnected() && this.remoteEntries.length === 0) {
-                  this.requestRemoteListing(this.remoteCurrentPath);
-                }
-              }
-            })
-
+          }
+        } else {
+          ListItem() {
             if (this.activePane === 'local') {
-              this.buildLocalPane(this.getPalette());
+              this.buildLocalPane();
             } else {
-              this.buildRemotePane(this.getPalette());
+              this.buildRemotePane();
             }
           }
         }
-        .width('100%')
-        .constraintSize({ maxWidth: 1120 })
-        .padding({
-          left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-          right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-          top: VeloxSpacing.LG,
-          bottom: VeloxSpacing.LG
-        })
-      }
-      .layoutWeight(1)
-      .width('100%')
-      .align(Alignment.Top)
-      .scrollBar(BarState.Auto)
-      .edgeEffect(EdgeEffect.Spring)
 
-      // Anchored collapsible Transfer Queue Drawer
-      Column() {
-        this.buildBottomTransferDrawer(this.getPalette());
+        ListItem() {
+          this.buildTransferQueueBar();
+        }
       }
       .width('100%')
+      .height('100%')
       .constraintSize({ maxWidth: 1120 })
+      .contentStartOffset(VeloxSpacing.SM)
+      .contentEndOffset(this.currentBreakpoint === 'sm' ? 96 : VeloxSpacing.XXL)
       .padding({
         left: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-        right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL,
-        bottom: VeloxSpacing.MD
+        right: this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XXL
       })
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+      .chainAnimation(true)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.getPalette().bgPrimary)
+    .backgroundColor(VeloxColor.bgPrimary)
   }
 }

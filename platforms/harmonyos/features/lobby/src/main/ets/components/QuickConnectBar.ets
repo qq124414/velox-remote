@@ -1,34 +1,28 @@
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  APP_STORAGE_THEME_MODE,
   formatTargetInput,
   normalizeDigits,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxLanguageMode,
   VeloxMotion,
   VeloxPrimaryCapsuleButton,
   VeloxRadius,
   VeloxSecondaryCapsuleButton,
   VeloxSpacing,
-  VeloxThemeMode,
   VeloxTypography,
   VXL
 } from '@velox/design_system';
 
 /**
- * Section 2: Connect to a Device (远程控制设备) — docs/DESIGN_SYSTEM.md §4.2.
- * Borderless soft inputBg wells, subtle 1.5vp blueAccent focus ring,
- * monochrome high-contrast PrimaryCapsuleButton, and quiet Local Preview pill.
+ * Section 2: Connect to a Device (远程控制设备).
+ * Native HarmonyOS 20vp capsule TextInputs with CancelButtonStyle.INPUT,
+ * animated focus ring, official emphasized capsule CTA, and 20vp card container.
  */
 @Component
 export struct QuickConnectBar {
   @StorageProp(APP_STORAGE_BREAKPOINT) currentBreakpoint: string = 'sm';
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
 
@@ -42,10 +36,6 @@ export struct QuickConnectBar {
 
   @State private targetFocused: boolean = false;
   @State private pinFocused: boolean = false;
-
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
 
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
@@ -68,7 +58,7 @@ export struct QuickConnectBar {
   }
 
   @Builder
-  private buildTargetInput(p: VeloxColorPalette) {
+  private buildTargetInput() {
     TextInput({
       placeholder: this.t('lobby.target_placeholder'),
       text: this.targetText
@@ -76,25 +66,24 @@ export struct QuickConnectBar {
       .height(44)
       .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
       .fontWeight(FontWeight.Medium)
-      .fontColor(p.textPrimary)
-      .placeholderColor(p.textTertiary)
-      .backgroundColor(p.inputBg)
-      .borderRadius(12)
+      .fontColor(VeloxColor.textPrimary)
+      .placeholderColor(VeloxColor.textTertiary)
+      .caretColor(VeloxColor.blueAccent)
+      .backgroundColor(VeloxColor.inputBg)
       .border({
         width: this.targetFocused ? 1.5 : 0,
-        color: this.targetFocused ? p.blueAccent : Color.Transparent,
-        radius: 12
+        color: this.targetFocused ? VeloxColor.blueAccent : Color.Transparent,
+        radius: VeloxRadius.INPUT
       })
+      .borderRadius(VeloxRadius.INPUT)
+      .cancelButton({ style: CancelButtonStyle.INPUT })
       .fontFeature(VeloxTypography.TABULAR_NUMS)
+      .animation({ curve: VeloxMotion.SNAPPY })
       .onFocus(() => {
-        animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-          this.targetFocused = true;
-        });
+        this.targetFocused = true;
       })
       .onBlur(() => {
-        animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-          this.targetFocused = false;
-        });
+        this.targetFocused = false;
       })
       .onChange((val: string) => {
         this.targetText = formatTargetInput(val);
@@ -105,7 +94,7 @@ export struct QuickConnectBar {
   }
 
   @Builder
-  private buildPinInput(p: VeloxColorPalette) {
+  private buildPinInput() {
     TextInput({
       placeholder: this.t('lobby.pin_placeholder'),
       text: this.pinText
@@ -115,25 +104,24 @@ export struct QuickConnectBar {
       .height(44)
       .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
       .fontWeight(FontWeight.Medium)
-      .fontColor(p.textPrimary)
-      .placeholderColor(p.textTertiary)
-      .backgroundColor(p.inputBg)
-      .borderRadius(12)
+      .fontColor(VeloxColor.textPrimary)
+      .placeholderColor(VeloxColor.textTertiary)
+      .caretColor(VeloxColor.blueAccent)
+      .backgroundColor(VeloxColor.inputBg)
       .border({
         width: this.pinFocused ? 1.5 : 0,
-        color: this.pinFocused ? p.blueAccent : Color.Transparent,
-        radius: 12
+        color: this.pinFocused ? VeloxColor.blueAccent : Color.Transparent,
+        radius: VeloxRadius.INPUT
       })
+      .borderRadius(VeloxRadius.INPUT)
+      .cancelButton({ style: CancelButtonStyle.INPUT })
       .fontFeature(VeloxTypography.TABULAR_NUMS)
+      .animation({ curve: VeloxMotion.SNAPPY })
       .onFocus(() => {
-        animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-          this.pinFocused = true;
-        });
+        this.pinFocused = true;
       })
       .onBlur(() => {
-        animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-          this.pinFocused = false;
-        });
+        this.pinFocused = false;
       })
       .onChange((val: string) => {
         this.pinText = normalizeDigits(val).slice(0, 6);
@@ -149,12 +137,12 @@ export struct QuickConnectBar {
         Text(this.t('lobby.connect_section'))
           .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.getPalette().textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .layoutWeight(1)
 
         VeloxSecondaryCapsuleButton({
           label: this.t('lobby.loopback_btn'),
-          buttonHeight: 30,
+          buttonHeight: 32,
           fontSizeVal: 12,
           onTap: () => {
             this.onStartLoopback();
@@ -166,8 +154,8 @@ export struct QuickConnectBar {
 
       if (this.currentBreakpoint === 'sm') {
         Column({ space: VeloxSpacing.SM }) {
-          this.buildTargetInput(this.getPalette());
-          this.buildPinInput(this.getPalette());
+          this.buildTargetInput();
+          this.buildPinInput();
           VeloxPrimaryCapsuleButton({
             label: this.t('lobby.connect_btn'),
             loadingLabel: this.t('lobby.connecting_btn'),
@@ -184,14 +172,14 @@ export struct QuickConnectBar {
       } else {
         Row({ space: VeloxSpacing.SM }) {
           Column() {
-            this.buildTargetInput(this.getPalette());
+            this.buildTargetInput();
           }
           .layoutWeight(5)
 
           Column() {
-            this.buildPinInput(this.getPalette());
+            this.buildPinInput();
           }
-          .width(136)
+          .width(144)
 
           VeloxPrimaryCapsuleButton({
             label: this.t('lobby.connect_btn'),
@@ -210,11 +198,7 @@ export struct QuickConnectBar {
     .width('100%')
     .padding(this.currentBreakpoint === 'sm' ? VeloxSpacing.LG : VeloxSpacing.XL)
     .borderRadius(VeloxRadius.CARD)
-    .backgroundColor(this.getPalette().cardBg)
-    .border({
-      width: 0.8,
-      color: this.getPalette().cardBorder,
-      radius: VeloxRadius.CARD
-    })
+    .backgroundColor(VeloxColor.cardBg)
+    .clip(true)
   }
 }

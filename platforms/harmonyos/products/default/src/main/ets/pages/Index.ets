@@ -1,16 +1,14 @@
-import { promptAction } from '@kit.ArkUI';
+import { SymbolGlyphModifier } from '@kit.ArkUI';
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  APP_STORAGE_THEME_MODE,
   BreakpointSystem,
   formatDeviceIdGrouped,
   formatPinGrouped,
   OnlinePulseDot,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  resolveVeloxSymbol,
+  VeloxColor,
   VeloxIcon,
   VeloxLanguageMode,
   VeloxLogoMark,
@@ -60,18 +58,17 @@ const NAV_TABS: NavTabItem[] = [
 ];
 
 /**
- * Layer 3 Adaptive Product Shell (products/default/src/main/ets/pages/Index.ets).
- * Composes all 4 Layer-2 feature HARs in RokBot Sand Light/Dark style + clean UU hierarchy:
- *   - sm (<600vp Phone): Clean 4-tab Bottom Bar (Remote, Devices, Files, Settings)
- *   - md (600-840vp Foldable / Portrait Tablet): Compact 72vp Left Rail
- *   - lg (>=840vp Landscape Tablet / HarmonyOS PC): 208vp Left Sidebar with minimal status footer
+ * Layer 3 Official HarmonyOS Native Product Shell (products/default/src/main/ets/pages/Index.ets).
+ *   - sm (<600vp Phone): Official Tabs + BottomTabBarStyle(TabBarSymbol + BounceSymbolEffect)
+ *     + BarBlur + Official Navigation(Free large-to-mini scroll title animation)
+ *   - md/lg (>=600vp Foldable/Tablet/PC): Official SideBarContainer + Navigation
+ *   - Streaming Canvas: Official bindContentCover modal transition + WithTheme(ThemeColorMode.DARK)
+ *   - Zero manual color palettes; 100% reactive $r('sys.color.*') Light/Dark switching.
  */
 @Entry
 @Component
 struct Index {
   @StorageProp(APP_STORAGE_BREAKPOINT) currentBreakpoint: string = 'sm';
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
   @StorageProp(APP_STORAGE_LANGUAGE_MODE) languageMode: VeloxLanguageMode = 'system';
   @StorageProp(APP_STORAGE_SYSTEM_LANGUAGE) systemLanguage: string = '';
   @StorageProp(APP_STORAGE_TOP_AVOID_VP) topAvoidVp: number = 0;
@@ -88,6 +85,7 @@ struct Index {
   @State private discoveredDevices: VxDiscoveredDevice[] = [];
   @State private removedDeviceIds: string[] = [];
   @State private transfers: FileTransferRecord[] = [];
+  @State private navTriggerCount: number = 0;
 
   @State private identity: VxLocalIdentity = {
     status: VxStatus.ERR_NOT_CONNECTED,
@@ -151,12 +149,19 @@ struct Index {
     this.breakpointSystem.unregister();
   }
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1800): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private loadLocalIdentity(): void {
@@ -238,13 +243,13 @@ struct Index {
         blake3Ok: evt.blake3_ok !== false,
         timestampMs: evt.timestamp_ms
       };
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         this.transfers = [rec, ...this.transfers];
       });
-      promptAction.showToast({
-        message: rec.blake3Ok ? `${this.t('files.received_ok')}: ${rec.filename}` : `${this.t('files.received_bad')}: ${rec.filename}`,
-        duration: 2000
-      });
+      this.showToast(
+        rec.blake3Ok ? `${this.t('files.received_ok')}: ${rec.filename}` : `${this.t('files.received_bad')}: ${rec.filename}`,
+        2000
+      );
     } else if (evt.type === 'file_sent') {
       const sentName: string = evt.filename ?? '';
       let matched: boolean = false;
@@ -269,24 +274,20 @@ struct Index {
       });
       this.transfers = updatedList;
     } else if (evt.type === 'error') {
-      promptAction.showToast({
-        message: evt.message && evt.message.length > 0 ? evt.message : this.t('lobby.connect_failed'),
-        duration: 2000
-      });
+      this.showToast(
+        evt.message && evt.message.length > 0 ? evt.message : this.t('lobby.connect_failed'),
+        2000
+      );
     }
   }
 
   private enterStreamCanvas(): void {
-    animateTo({ curve: VeloxMotion.DRAWER }, () => {
-      this.showingStreamCanvas = true;
-    });
+    this.showingStreamCanvas = true;
     entryWindowController.setStreamingImmersive(true);
   }
 
   private exitStreamCanvas(): void {
-    animateTo({ curve: VeloxMotion.DRAWER }, () => {
-      this.showingStreamCanvas = false;
-    });
+    this.showingStreamCanvas = false;
     entryWindowController.setStreamingImmersive(false);
   }
 
@@ -308,10 +309,7 @@ struct Index {
     } else {
       this.connectionState = VxConnectionState.DISCONNECTED;
       const err: string = veloxCore.getLastError();
-      promptAction.showToast({
-        message: err.length > 0 ? err : this.t('lobby.connect_failed'),
-        duration: 2000
-      });
+      this.showToast(err.length > 0 ? err : this.t('lobby.connect_failed'), 2000);
     }
   }
 
@@ -324,10 +322,7 @@ struct Index {
     } else {
       this.connectionState = VxConnectionState.DISCONNECTED;
       const err: string = veloxCore.getLastError();
-      promptAction.showToast({
-        message: err.length > 0 ? err : this.t('lobby.connect_failed'),
-        duration: 2000
-      });
+      this.showToast(err.length > 0 ? err : this.t('lobby.connect_failed'), 2000);
     }
   }
 
@@ -343,10 +338,10 @@ struct Index {
       const status: number = veloxCore.startHost(this.prefs.hostPort);
       if (status === VxStatus.OK) {
         this.hostReady = true;
-        promptAction.showToast({ message: this.t('lobby.host_started'), duration: 1500 });
+        this.showToast(this.t('lobby.host_started'), 1500);
       } else {
         this.hostReady = false;
-        promptAction.showToast({ message: veloxCore.getLastError() || this.t('lobby.host_start_failed'), duration: 1800 });
+        this.showToast(veloxCore.getLastError() || this.t('lobby.host_start_failed'), 1800);
       }
     } else {
       veloxCore.stopHost();
@@ -355,12 +350,52 @@ struct Index {
   }
 
   private switchTab(index: number): void {
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+    this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
       this.selectedTab = index;
+      this.navTriggerCount += 1;
     });
     if (this.currentBreakpoint === 'sm') {
       this.tabsController.changeIndex(index);
     }
+  }
+
+  private buildOfficialTabBarStyle(item: NavTabItem): BottomTabBarStyle {
+    const iconRes: Resource = resolveVeloxSymbol(item.iconName);
+    const symbol: TabBarSymbol = {
+      normal: new SymbolGlyphModifier(iconRes)
+        .fontColor([VeloxColor.iconSecondary])
+        .fontSize(24),
+      selected: new SymbolGlyphModifier(iconRes)
+        .fontColor([VeloxColor.iconEmphasize])
+        .fontSize(24)
+        .symbolEffect(VeloxMotion.symbolBounce(), true)
+    };
+    return BottomTabBarStyle.of(symbol, this.t(item.labelKey))
+      .labelStyle({
+        unselectedColor: VeloxColor.textSecondary,
+        selectedColor: VeloxColor.accent,
+        font: { size: 10, weight: FontWeight.Medium }
+      });
+  }
+
+  @Builder
+  private buildNavStatusPill() {
+    Row({ space: 6 }) {
+      OnlinePulseDot({ online: this.hostReady, dotSize: 7 })
+      Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
+        .fontSize(12)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.hostReady ? VeloxColor.success : VeloxColor.textSecondary)
+        .maxLines(1)
+    }
+    .height(30)
+    .padding({ left: 10, right: 12 })
+    .margin({ right: VeloxSpacing.LG })
+    .borderRadius(VeloxRadius.PILL)
+    .backgroundColor(this.hostReady ? VeloxColor.successSoft : VeloxColor.inputBg)
+    .clip(true)
+    .alignItems(VerticalAlign.Center)
+    .animation({ curve: VeloxMotion.SNAPPY })
   }
 
   @Builder
@@ -479,256 +514,271 @@ struct Index {
   }
 
   @Builder
-  private buildReturnToStreamBanner(p: VeloxColorPalette) {
+  private buildReturnToStreamBanner() {
     if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
       Row({ space: VeloxSpacing.SM }) {
         OnlinePulseDot({ online: true, dotSize: 7 })
         Text(this.activePeerLabel.length > 0 ? this.activePeerLabel : this.t('lobby.active_stream'))
-          .fontSize(13)
+          .fontSize(13.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
+          .fontColor(VeloxColor.textPrimary)
           .layoutWeight(1)
         VeloxPrimaryCapsuleButton({
           label: this.t('lobby.return_stream'),
-          buttonHeight: 30,
+          buttonHeight: 32,
           onTap: () => {
             this.enterStreamCanvas();
           }
         })
       }
       .width('100%')
-      .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: 8, bottom: 8 })
-      .backgroundColor(p.blueTint)
-      .border({ width: { bottom: 0.8 }, color: p.divider })
+      .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.MD, top: 8, bottom: 8 })
+      .borderRadius(VeloxRadius.CARD)
+      .backgroundColor(VeloxColor.blueTint)
+      .clip(true)
+      .transition(VeloxMotion.expandRevealTransition())
     }
   }
 
   @Builder
-  private buildPhoneTabItem(item: NavTabItem, p: VeloxColorPalette) {
-    Column({ space: 4 }) {
-      VeloxIcon({
-        name: item.iconName,
-        iconSize: 20,
-        iconColor: this.selectedTab === item.index ? p.textPrimary : p.textTertiary,
-        iconWeight: this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular
-      })
-      Text(this.t(item.labelKey))
-        .fontSize(10.5)
-        .fontWeight(this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular)
-        .fontColor(this.selectedTab === item.index ? p.textPrimary : p.textTertiary)
-    }
-    .width('100%')
-    .height(54)
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-  }
-
-  @Builder
-  private buildPhoneShell(p: VeloxColorPalette) {
-    Column() {
-      // Clean Single-Line Mobile Top Bar (DESIGN_SYSTEM.md §4.1)
-      Row({ space: VeloxSpacing.SM }) {
-        VeloxLogoMark({ logoSize: 26 })
-
-        Text(this.t(NAV_TABS[this.selectedTab].labelKey))
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(p.textPrimary)
-
-        Blank()
-
-        Row({ space: 6 }) {
-          OnlinePulseDot({ online: this.hostReady, dotSize: 7 })
-          Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
-            .fontSize(12)
-            .fontColor(p.textSecondary)
+  private buildPhoneTabNavigation(tabIndex: number) {
+    Navigation() {
+      Column() {
+        if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
+          Column() {
+            this.buildReturnToStreamBanner();
+          }
+          .width('100%')
+          .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: VeloxSpacing.XS, bottom: VeloxSpacing.XS })
         }
+        Column() {
+          this.buildFeatureContent(tabIndex);
+        }
+        .layoutWeight(1)
+        .width('100%')
       }
       .width('100%')
-      .padding({
-        left: VeloxSpacing.LG,
-        right: VeloxSpacing.LG,
-        top: this.topAvoidVp + 10,
-        bottom: 10
-      })
-      .backgroundColor(p.bgSidebar)
-      .border({ width: { bottom: 0.8 }, color: p.divider })
+      .height('100%')
+    }
+    .title(this.t(NAV_TABS[tabIndex].labelKey), {
+      barStyle: BarStyle.SAFE_AREA_PADDING,
+      backgroundBlurStyle: BlurStyle.COMPONENT_THICK
+    })
+    .titleMode(NavigationTitleMode.Free)
+    .hideBackButton(true)
+    .menus(this.buildNavStatusPill())
+    .mode(NavigationMode.Stack)
+    .width('100%')
+    .height('100%')
+    .backgroundColor(VeloxColor.bgPrimary)
+  }
 
-      this.buildReturnToStreamBanner(p);
-
-      Tabs({ barPosition: BarPosition.End, index: this.selectedTab, controller: this.tabsController }) {
-        TabContent() {
-          this.buildFeatureContent(0);
-        }
-        .tabBar(this.buildPhoneTabItem(NAV_TABS[0], p))
-
-        TabContent() {
-          this.buildFeatureContent(1);
-        }
-        .tabBar(this.buildPhoneTabItem(NAV_TABS[1], p))
-
-        TabContent() {
-          this.buildFeatureContent(2);
-        }
-        .tabBar(this.buildPhoneTabItem(NAV_TABS[2], p))
-
-        TabContent() {
-          this.buildFeatureContent(3);
-        }
-        .tabBar(this.buildPhoneTabItem(NAV_TABS[3], p))
+  @Builder
+  private buildPhoneShell() {
+    Tabs({ barPosition: BarPosition.End, index: this.selectedTab, controller: this.tabsController }) {
+      TabContent() {
+        this.buildPhoneTabNavigation(0);
       }
-      .layoutWeight(1)
-      .barHeight(60 + this.bottomAvoidVp)
-      .barBackgroundColor(p.bgSidebar)
-      .scrollable(false)
-      .onChange((idx: number) => {
-        this.selectedTab = idx;
-      })
+      .tabBar(this.buildOfficialTabBarStyle(NAV_TABS[0]))
+
+      TabContent() {
+        this.buildPhoneTabNavigation(1);
+      }
+      .tabBar(this.buildOfficialTabBarStyle(NAV_TABS[1]))
+
+      TabContent() {
+        this.buildPhoneTabNavigation(2);
+      }
+      .tabBar(this.buildOfficialTabBarStyle(NAV_TABS[2]))
+
+      TabContent() {
+        this.buildPhoneTabNavigation(3);
+      }
+      .tabBar(this.buildOfficialTabBarStyle(NAV_TABS[3]))
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(p.bgPrimary)
+    .barOverlap(true)
+    .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    .animationMode(AnimationMode.CONTENT_FIRST)
+    .animationDuration(260)
+    .scrollable(true)
+    .divider({ strokeWidth: '1px', color: VeloxColor.divider })
+    .backgroundColor(VeloxColor.bgPrimary)
+    .onChange((idx: number) => {
+      this.selectedTab = idx;
+    })
   }
 
   @Builder
-  private buildRailShell(p: VeloxColorPalette) {
-    // Official ArkUI Navigation container with clean Sand Sidebar (md: 72vp, lg: 208vp)
-    Navigation(this.navPathStack) {
-      Row() {
-        Column({ space: 6 }) {
-          // Minimal Brand Header
-          Row({ space: VeloxSpacing.SM }) {
-            VeloxLogoMark({ logoSize: 32 })
+  private buildRailShell() {
+    SideBarContainer(SideBarContainerType.Embed) {
+      // Official HarmonyOS SideBar Rail (md: 76vp, lg: 220vp)
+      Column({ space: 6 }) {
+        Row({ space: VeloxSpacing.SM }) {
+          VeloxLogoMark({ logoSize: 32 })
 
-            if (this.currentBreakpoint === 'lg') {
-              Text(this.t('app.name'))
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(p.textPrimary)
-            }
+          if (this.currentBreakpoint === 'lg') {
+            Text(this.t('app.name'))
+              .fontSize(17)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(VeloxColor.textPrimary)
           }
-          .width('100%')
-          .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
-          .padding({
-            top: this.topAvoidVp + VeloxSpacing.MD,
-            bottom: VeloxSpacing.LG,
-            left: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0,
-            right: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0
-          })
-
-          // 4 Clean Single-Line Nav Items
-          ForEach(NAV_TABS, (item: NavTabItem) => {
-            Row({ space: VeloxSpacing.MD }) {
-              VeloxIcon({
-                name: item.iconName,
-                iconSize: 18,
-                iconColor: this.selectedTab === item.index ? p.textPrimary : p.textSecondary,
-                iconWeight: this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular
-              })
-
-              if (this.currentBreakpoint === 'lg') {
-                Text(this.t(item.labelKey))
-                  .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
-                  .fontWeight(this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular)
-                  .fontColor(this.selectedTab === item.index ? p.textPrimary : p.textSecondary)
-              }
-            }
-            .width(this.currentBreakpoint === 'lg' ? '100%' : 46)
-            .height(40)
-            .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
-            .padding({ left: this.currentBreakpoint === 'lg' ? VeloxSpacing.MD : 0 })
-            .borderRadius(VeloxRadius.SM)
-            .backgroundColor(this.selectedTab === item.index ? p.accentSoft : Color.Transparent)
-            .clickEffect(VeloxMotion.tactileLight())
-            .onClick(() => {
-              this.switchTab(item.index);
-            })
-          }, (item: NavTabItem) => `${item.index}`)
-
-          Blank()
-
-          // Minimal Bottom Status Dot + Single-Line Label (DESIGN_SYSTEM.md §4.1)
-          Divider()
-            .color(p.divider)
-            .strokeWidth(0.8)
-            .margin({ bottom: VeloxSpacing.SM })
-
-          Row({ space: 8 }) {
-            OnlinePulseDot({ online: this.hostReady, dotSize: 8 })
-            if (this.currentBreakpoint === 'lg') {
-              Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
-                .fontSize(12.5)
-                .fontColor(p.textSecondary)
-                .maxLines(1)
-            }
-          }
-          .width('100%')
-          .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
-          .padding({ left: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0, bottom: 4 })
         }
-        .width(this.currentBreakpoint === 'lg' ? 208 : 72)
-        .height('100%')
+        .width('100%')
+        .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
         .padding({
-          left: VeloxSpacing.MD,
-          right: VeloxSpacing.MD,
-          bottom: this.bottomAvoidVp + VeloxSpacing.LG
+          top: this.topAvoidVp + VeloxSpacing.MD,
+          bottom: VeloxSpacing.LG,
+          left: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0,
+          right: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0
         })
-        .backgroundColor(p.bgSidebar)
-        .border({ width: { right: 0.8 }, color: p.divider })
 
-        // Main Workspace
+        ForEach(NAV_TABS, (item: NavTabItem) => {
+          Row({ space: VeloxSpacing.MD }) {
+            VeloxIcon({
+              name: item.iconName,
+              iconSize: 20,
+              iconColor: this.selectedTab === item.index ? VeloxColor.iconEmphasize : VeloxColor.iconSecondary,
+              iconWeight: this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular,
+              effectKind: this.selectedTab === item.index ? 'bounce' : 'none',
+              effectTrigger: this.selectedTab === item.index ? this.navTriggerCount : -1
+            })
+
+            if (this.currentBreakpoint === 'lg') {
+              Text(this.t(item.labelKey))
+                .fontSize(VeloxTypography.BODY_PRIMARY_SIZE)
+                .fontWeight(this.selectedTab === item.index ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(this.selectedTab === item.index ? VeloxColor.accent : VeloxColor.textSecondary)
+            }
+          }
+          .width(this.currentBreakpoint === 'lg' ? '100%' : 48)
+          .height(44)
+          .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
+          .padding({ left: this.currentBreakpoint === 'lg' ? VeloxSpacing.MD : 0 })
+          .borderRadius(VeloxRadius.MD)
+          .backgroundColor(this.selectedTab === item.index ? VeloxColor.blueTint : Color.Transparent)
+          .clip(true)
+          .animation({ curve: VeloxMotion.SNAPPY })
+          .clickEffect(VeloxMotion.tactileLight())
+          .hoverEffect(HoverEffect.Highlight)
+          .onClick(() => {
+            this.switchTab(item.index);
+          })
+        }, (item: NavTabItem) => `${item.index}`)
+
+        Blank()
+
+        Divider()
+          .color(VeloxColor.divider)
+          .strokeWidth('1px')
+          .margin({ bottom: VeloxSpacing.SM })
+
+        Row({ space: 8 }) {
+          OnlinePulseDot({ online: this.hostReady, dotSize: 8 })
+          if (this.currentBreakpoint === 'lg') {
+            Text(this.hostReady ? this.t('lobby.host_ready') : this.t('lobby.host_standby'))
+              .fontSize(12.5)
+              .fontColor(VeloxColor.textSecondary)
+              .maxLines(1)
+          }
+        }
+        .width('100%')
+        .justifyContent(this.currentBreakpoint === 'lg' ? FlexAlign.Start : FlexAlign.Center)
+        .padding({ left: this.currentBreakpoint === 'lg' ? VeloxSpacing.SM : 0, bottom: 4 })
+      }
+      .width('100%')
+      .height('100%')
+      .padding({
+        left: VeloxSpacing.MD,
+        right: VeloxSpacing.MD,
+        bottom: this.bottomAvoidVp + VeloxSpacing.LG
+      })
+      .backgroundColor(VeloxColor.bgSidebar)
+
+      // Main Workspace wrapped in official Navigation
+      Navigation(this.navPathStack) {
         Column() {
-          this.buildReturnToStreamBanner(p);
+          if (this.connectionState >= VxConnectionState.CONNECTED_LAN && !this.showingStreamCanvas) {
+            Column() {
+              this.buildReturnToStreamBanner();
+            }
+            .width('100%')
+            .padding({ left: VeloxSpacing.XXL, right: VeloxSpacing.XXL, top: VeloxSpacing.SM })
+          }
           Column() {
             this.buildFeatureContent(this.selectedTab);
           }
           .layoutWeight(1)
           .width('100%')
-          .padding({ top: this.topAvoidVp })
+          .transition(TransitionEffect.OPACITY.animation({ curve: VeloxMotion.SNAPPY }))
         }
-        .layoutWeight(1)
+        .width('100%')
         .height('100%')
-        .backgroundColor(p.bgPrimary)
       }
+      .title(this.t(NAV_TABS[this.selectedTab].labelKey), {
+        barStyle: BarStyle.SAFE_AREA_PADDING,
+        backgroundBlurStyle: BlurStyle.COMPONENT_THICK
+      })
+      .titleMode(NavigationTitleMode.Mini)
+      .hideBackButton(true)
+      .mode(NavigationMode.Stack)
       .width('100%')
       .height('100%')
+      .backgroundColor(VeloxColor.bgPrimary)
     }
-    .hideTitleBar(true)
-    .hideToolBar(true)
-    .mode(NavigationMode.Stack)
+    .showControlButton(false)
+    .sideBarWidth(this.currentBreakpoint === 'lg' ? 220 : 76)
+    .minSideBarWidth(this.currentBreakpoint === 'lg' ? 200 : 72)
+    .maxSideBarWidth(this.currentBreakpoint === 'lg' ? 260 : 84)
+    .divider({ strokeWidth: '1px', color: VeloxColor.divider })
     .width('100%')
     .height('100%')
-    .backgroundColor(p.bgPrimary)
+    .backgroundColor(VeloxColor.bgPrimary)
+  }
+
+  @Builder
+  private buildStreamCover() {
+    // Official WithTheme forces native dark colors & dark blur across the entire streaming canvas subtree
+    WithTheme({ colorMode: ThemeColorMode.DARK }) {
+      StreamView({
+        peerLabel: this.activePeerLabel.length > 0 ? this.activePeerLabel : this.t('lobby.device_default_name'),
+        defaultPinTelemetry: this.prefs.pinMiniTelemetryDefault,
+        hudIdleOpacity: this.prefs.hudIdleOpacity,
+        autoMatchResolution: this.prefs.autoMatchResolution,
+        defaultSwapCmdCtrl: this.prefs.swapCmdCtrl,
+        onOpenFiles: () => {
+          this.exitStreamCanvas();
+          this.switchTab(2);
+        },
+        onToggleFullscreen: () => {
+          entryWindowController.toggleImmersiveBars();
+        },
+        onDisconnect: () => {
+          this.handleDisconnect();
+        }
+      })
+    }
   }
 
   build() {
     Stack() {
-      if (this.showingStreamCanvas) {
-        StreamView({
-          peerLabel: this.activePeerLabel.length > 0 ? this.activePeerLabel : this.t('lobby.device_default_name'),
-          defaultPinTelemetry: this.prefs.pinMiniTelemetryDefault,
-          hudIdleOpacity: this.prefs.hudIdleOpacity,
-          autoMatchResolution: this.prefs.autoMatchResolution,
-          defaultSwapCmdCtrl: this.prefs.swapCmdCtrl,
-          onOpenFiles: () => {
-            this.exitStreamCanvas();
-            this.switchTab(2);
-          },
-          onToggleFullscreen: () => {
-            entryWindowController.toggleImmersiveBars();
-          },
-          onDisconnect: () => {
-            this.handleDisconnect();
-          }
-        })
-      } else if (this.currentBreakpoint === 'sm') {
-        this.buildPhoneShell(this.getPalette());
+      if (this.currentBreakpoint === 'sm') {
+        this.buildPhoneShell();
       } else {
-        this.buildRailShell(this.getPalette());
+        this.buildRailShell();
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.showingStreamCanvas ? '#000000' : this.getPalette().bgPrimary)
+    .backgroundColor(VeloxColor.bgPrimary)
+    .bindContentCover($$this.showingStreamCanvas, this.buildStreamCover(), {
+      modalTransition: ModalTransition.DEFAULT,
+      backgroundColor: Color.Black,
+      onWillDismiss: (dismissAction: DismissContentCoverAction) => {
+        this.handleDisconnect();
+        dismissAction.dismiss();
+      }
+    })
   }
 }

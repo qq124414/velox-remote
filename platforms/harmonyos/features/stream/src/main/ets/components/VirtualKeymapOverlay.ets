@@ -1,10 +1,8 @@
-import { promptAction } from '@kit.ArkUI';
 import {
   APP_STORAGE_LANGUAGE_MODE,
   APP_STORAGE_SYSTEM_LANGUAGE,
-  resolveVeloxPalette,
   VeloxCircleIconButton,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxLanguageMode,
   VeloxMotion,
   VeloxPrimaryCapsuleButton,
@@ -13,7 +11,6 @@ import {
   VeloxSegmentControl,
   VeloxSegmentItem,
   VeloxSpacing,
-  VeloxTypography,
   VXL
 } from '@velox/design_system';
 import {
@@ -48,13 +45,9 @@ const QUICK_BINDING_OPTIONS: KeyBindingOption[] = [
 ];
 
 /**
- * Data-Driven Custom Virtual Keymap Overlay & Translucent Sand Grid Editor
- * (docs/DESIGN_SYSTEM.md §7.2).
- * Backed 100% by Rust vx_keymap_* APIs:
- *   - Multi-preset liquid-glass switcher (手柄 / FPS 键鼠 / MOBA / 办公快捷 + 新建方案)
- *   - Play mode dispatches directly to veloxCore.keymapTriggerWidget(...)
- *   - Edit mode provides translucent 24vp grid, drag-to-reposition, size/opacity sliders,
- *     Add Key/Macro sheet, Reset, and Save (veloxCore.keymapSaveProfile).
+ * Data-Driven Custom Virtual Keymap Overlay & Grid Editor.
+ * Uses official ArkUI SegmentButton for presets, official bindSheet for Add Key/Macro,
+ * responsiveSpringMotion drag, and native system semantic colors/radii.
  */
 @Component
 export struct VirtualKeymapOverlay {
@@ -88,12 +81,19 @@ export struct VirtualKeymapOverlay {
     this.reloadProfiles();
   }
 
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette('dark', true);
-  }
-
   private t(key: string): string {
     return VXL(key, this.languageMode, this.systemLanguage);
+  }
+
+  private showToast(message: string, duration: number = 1400): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: duration
+      });
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   private reloadProfiles(): void {
@@ -180,7 +180,7 @@ export struct VirtualKeymapOverlay {
     if (status === VxStatus.OK) {
       veloxCore.keymapSetActive(newId);
       this.reloadProfiles();
-      animateTo({ curve: VeloxMotion.DRAWER }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.DRAWER }, () => {
         this.editMode = true;
       });
     }
@@ -200,18 +200,18 @@ export struct VirtualKeymapOverlay {
     const status: number = veloxCore.keymapSaveProfile(updated);
     if (status === VxStatus.OK) {
       this.reloadProfiles();
-      animateTo({ curve: VeloxMotion.DRAWER }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.DRAWER }, () => {
         this.editMode = false;
         this.showAddSheet = false;
       });
-      promptAction.showToast({ message: this.t('keymap.editor.saved'), duration: 1400 });
+      this.showToast(this.t('keymap.editor.saved'), 1400);
     }
   }
 
   private resetActiveProfile(): void {
     veloxCore.keymapDeleteProfile(this.activeProfileId);
     this.reloadProfiles();
-    promptAction.showToast({ message: this.t('keymap.editor.reset_done'), duration: 1400 });
+    this.showToast(this.t('keymap.editor.reset_done'), 1400);
   }
 
   private getSelectedWidget(): VxKeymapWidget | null {
@@ -283,9 +283,7 @@ export struct VirtualKeymapOverlay {
     };
     this.widgets = [...this.widgets, created];
     this.selectedWidgetId = id;
-    animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-      this.showAddSheet = false;
-    });
+    this.showAddSheet = false;
   }
 
   private isPressed(id: string): boolean {
@@ -374,26 +372,27 @@ export struct VirtualKeymapOverlay {
   }
 
   @Builder
-  private buildWidgetItem(w: VxKeymapWidget, p: VeloxColorPalette) {
+  private buildWidgetItem(w: VxKeymapWidget) {
     Stack({ alignContent: Alignment.Center }) {
       if (w.kind === 'stick') {
         Circle({ width: this.widgetDiameter(w), height: this.widgetDiameter(w) })
-          .fill(p.glassFloating)
-          .stroke(this.isWidgetSelected(w) ? p.blueAccent : p.glassBorder)
+          .fill(VeloxColor.glassFloating)
+          .stroke(this.isWidgetSelected(w) ? VeloxColor.blueAccent : VeloxColor.glassBorder)
           .strokeWidth(this.isWidgetSelected(w) ? 1.5 : 0.8)
 
         Stack({ alignContent: Alignment.Center }) {
           Text(w.label)
             .fontSize(11.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.isPressed(w.id) ? p.accentText : p.textPrimary)
+            .fontColor(this.isPressed(w.id) ? VeloxColor.textOnPrimary : VeloxColor.textPrimary)
             .maxLines(1)
         }
         .width(Math.round(this.widgetDiameter(w) * 0.42))
         .height(Math.round(this.widgetDiameter(w) * 0.42))
         .borderRadius(VeloxRadius.PILL)
-        .backgroundColor(this.isPressed(w.id) ? p.accent : p.glassChip)
-        .border({ width: 0.8, color: p.glassChipBorder, radius: VeloxRadius.PILL })
+        .backgroundColor(this.isPressed(w.id) ? VeloxColor.accent : VeloxColor.glassChip)
+        .border({ width: 0.8, color: VeloxColor.glassChipBorder, radius: VeloxRadius.PILL })
+        .clip(true)
         .translate({
           x: this.stickOffsets[w.id] ? this.stickOffsets[w.id][0] : 0,
           y: this.stickOffsets[w.id] ? this.stickOffsets[w.id][1] : 0
@@ -402,7 +401,7 @@ export struct VirtualKeymapOverlay {
         Text(w.label)
           .fontSize(12.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.isPressed(w.id) ? p.accentText : p.textPrimary)
+          .fontColor(this.isPressed(w.id) ? VeloxColor.textOnPrimary : VeloxColor.textPrimary)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .padding({ left: 6, right: 6 })
@@ -411,14 +410,16 @@ export struct VirtualKeymapOverlay {
     .width(this.widgetDiameter(w))
     .height(w.kind === 'stick' ? this.widgetDiameter(w) : Math.round(this.widgetDiameter(w) * 0.88))
     .borderRadius(VeloxRadius.PILL)
-    .backgroundColor(w.kind === 'stick' ? Color.Transparent : (this.isPressed(w.id) ? p.accent : p.glassFloating))
+    .backgroundColor(w.kind === 'stick' ? Color.Transparent : (this.isPressed(w.id) ? VeloxColor.accent : VeloxColor.glassFloating))
     .border(w.kind === 'stick' ? undefined : {
       width: this.isWidgetSelected(w) ? 1.5 : 0.8,
-      color: this.isWidgetSelected(w) ? p.blueAccent : p.glassBorder,
+      color: this.isWidgetSelected(w) ? VeloxColor.blueAccent : VeloxColor.glassBorder,
       radius: VeloxRadius.PILL
     })
+    .clip(true)
     .opacity(this.editMode ? Math.max(0.75, w.opacity) : (this.isPressed(w.id) ? 0.92 : w.opacity))
-    .scale({ x: this.isPressed(w.id) ? 0.96 : 1.0, y: this.isPressed(w.id) ? 0.96 : 1.0 })
+    .scale({ x: this.isPressed(w.id) ? 0.95 : 1.0, y: this.isPressed(w.id) ? 0.95 : 1.0 })
+    .animation({ curve: VeloxMotion.SNAPPY })
     .position({ x: this.widgetPosX(w), y: this.widgetPosY(w) })
     .onTouch((evt: TouchEvent) => {
       if (this.editMode) {
@@ -447,7 +448,7 @@ export struct VirtualKeymapOverlay {
           if (!this.editMode || this.canvasWidthVp <= 0 || this.canvasHeightVp <= 0) {
             return;
           }
-          animateTo({ curve: VeloxMotion.INTERACTIVE_DRAG }, () => {
+          this.getUIContext().animateTo({ curve: VeloxMotion.INTERACTIVE_DRAG }, () => {
             this.updateSelectedWidget(
               this.dragBaseX + evt.offsetX / this.canvasWidthVp,
               this.dragBaseY + evt.offsetY / this.canvasHeightVp
@@ -458,59 +459,40 @@ export struct VirtualKeymapOverlay {
   }
 
   @Builder
-  private buildAddWidgetSheet(p: VeloxColorPalette) {
+  private buildAddWidgetSheet() {
     Column({ space: VeloxSpacing.MD }) {
-      Row() {
-        Text(this.t('keymap.editor.add'))
-          .fontSize(VeloxTypography.TITLE_SECTION_SIZE)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(p.textPrimary)
-          .layoutWeight(1)
-        VeloxCircleIconButton({
-          iconName: 'close',
-          buttonSize: 30,
-          iconSize: 13,
-          glass: true,
-          forceDark: true,
-          onTap: () => {
-            animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-              this.showAddSheet = false;
-            });
-          }
-        })
-      }
-      .width('100%')
-
       TextInput({ placeholder: this.t('keymap.editor.widget_label'), text: this.newWidgetLabel })
-        .height(38)
+        .height(42)
         .width('100%')
-        .fontSize(13.5)
-        .fontColor(p.textPrimary)
-        .placeholderColor(p.textTertiary)
-        .backgroundColor(p.inputBg)
-        .borderRadius(10)
+        .fontSize(14)
+        .fontColor(VeloxColor.textPrimary)
+        .placeholderColor(VeloxColor.textTertiary)
+        .caretColor(VeloxColor.blueAccent)
+        .backgroundColor(VeloxColor.inputBg)
+        .borderRadius(VeloxRadius.INPUT)
+        .cancelButton({ style: CancelButtonStyle.INPUT })
         .onChange((val: string) => {
           this.newWidgetLabel = val;
         })
 
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(QUICK_BINDING_OPTIONS, (opt: KeyBindingOption) => {
-          Button(opt.label, { type: ButtonType.Normal, stateEffect: true })
-            .height(28)
-            .padding({ left: 10, right: 10 })
+          Button(opt.label, { type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, controlSize: ControlSize.SMALL, stateEffect: true })
+            .height(30)
+            .padding({ left: 12, right: 12 })
             .margin({ right: 6, bottom: 6 })
-            .borderRadius(VeloxRadius.PILL)
-            .fontSize(11.5)
+            .fontSize(12)
             .fontColor(this.newWidgetLabel === opt.label && this.newWidgetKind === opt.kind
-              ? p.blueAccent : p.textPrimary)
+              ? VeloxColor.blueAccent : VeloxColor.textPrimary)
             .backgroundColor(this.newWidgetLabel === opt.label && this.newWidgetKind === opt.kind
-              ? p.blueTint : p.glassChip)
+              ? VeloxColor.blueTint : VeloxColor.glassChip)
             .border({
               width: 0.8,
               color: this.newWidgetLabel === opt.label && this.newWidgetKind === opt.kind
-                ? p.blueAccent : p.glassChipBorder,
+                ? VeloxColor.blueAccent : VeloxColor.glassChipBorder,
               radius: VeloxRadius.PILL
             })
+            .clickEffect(VeloxMotion.tactileLight())
             .onClick(() => {
               this.newWidgetLabel = opt.label;
               this.newWidgetKind = opt.kind;
@@ -522,30 +504,25 @@ export struct VirtualKeymapOverlay {
 
       VeloxPrimaryCapsuleButton({
         label: this.t('keymap.editor.confirm_add'),
-        forceDark: true,
         fullWidth: true,
-        buttonHeight: 38,
+        buttonHeight: 42,
         onTap: () => {
           this.addNewWidget();
         }
       })
     }
-    .width(Math.min(this.canvasWidthVp * 0.88, 340))
-    .padding(VeloxSpacing.LG)
-    .borderRadius(VeloxRadius.LG)
-    .backgroundColor(p.glassFloating)
-    .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, { colorMode: ThemeColorMode.DARK })
-    .border({ width: 0.8, color: p.glassBorder, radius: VeloxRadius.LG })
+    .width('100%')
+    .padding({ left: VeloxSpacing.LG, right: VeloxSpacing.LG, top: VeloxSpacing.SM, bottom: VeloxSpacing.XXL })
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      // Edit-Mode Translucent Dim + 24vp Alignment Grid
       if (this.editMode) {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor('rgba(0, 0, 0, 0.38)')
+          .backgroundColor(VeloxColor.overlayScrim)
+          .transition(TransitionEffect.OPACITY.animation({ curve: VeloxMotion.SNAPPY }))
           .onClick(() => {
             this.selectedWidgetId = '';
           })
@@ -559,9 +536,8 @@ export struct VirtualKeymapOverlay {
           })
       }
 
-      // Data-driven Virtual Keymap Widgets
       ForEach(this.widgets, (w: VxKeymapWidget) => {
-        this.buildWidgetItem(w, this.getPalette());
+        this.buildWidgetItem(w);
       }, (w: VxKeymapWidget) => `${w.id}_${w.norm_x.toFixed(3)}_${w.norm_y.toFixed(3)}_${w.size_scale.toFixed(2)}_${w.opacity.toFixed(2)}`)
 
       // Top-Center Floating Preset Switcher / Edit Action Strip
@@ -569,19 +545,15 @@ export struct VirtualKeymapOverlay {
         if (this.editMode) {
           VeloxSecondaryCapsuleButton({
             label: `+ ${this.t('keymap.editor.add')}`,
-            forceDark: true,
             buttonHeight: 32,
             fontSizeVal: 12,
             onTap: () => {
-              animateTo({ curve: VeloxMotion.SNAPPY }, () => {
-                this.showAddSheet = true;
-              });
+              this.showAddSheet = true;
             }
           })
 
           VeloxSecondaryCapsuleButton({
             label: this.t('keymap.editor.reset'),
-            forceDark: true,
             buttonHeight: 32,
             fontSizeVal: 12,
             onTap: () => {
@@ -591,7 +563,6 @@ export struct VirtualKeymapOverlay {
 
           VeloxPrimaryCapsuleButton({
             label: this.t('keymap.editor.save'),
-            forceDark: true,
             buttonHeight: 32,
             onTap: () => {
               this.saveActiveProfile();
@@ -603,7 +574,6 @@ export struct VirtualKeymapOverlay {
               items: this.getPresetSegmentItems(),
               selectedId: this.activeProfileId,
               glass: true,
-              forceDark: true,
               compact: true,
               onSelect: (id: string) => {
                 this.selectProfile(id);
@@ -617,7 +587,6 @@ export struct VirtualKeymapOverlay {
             buttonSize: 32,
             iconSize: 14,
             glass: true,
-            forceDark: true,
             onTap: () => {
               this.createNewCustomProfile();
             }
@@ -628,9 +597,8 @@ export struct VirtualKeymapOverlay {
             buttonSize: 32,
             iconSize: 14,
             glass: true,
-            forceDark: true,
             onTap: () => {
-              animateTo({ curve: VeloxMotion.DRAWER }, () => {
+              this.getUIContext().animateTo({ curve: VeloxMotion.DRAWER }, () => {
                 this.editMode = true;
               });
             }
@@ -639,23 +607,31 @@ export struct VirtualKeymapOverlay {
       }
       .padding({ left: 8, right: 8, top: 4, bottom: 4 })
       .borderRadius(VeloxRadius.PILL)
-      .backgroundColor(this.getPalette().glassFloating)
+      .backgroundColor(VeloxColor.glassFloating)
       .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, { colorMode: ThemeColorMode.DARK })
-      .border({ width: 0.6, color: this.getPalette().glassBorder, radius: VeloxRadius.PILL })
+      .border({ width: 0.6, color: VeloxColor.glassBorder, radius: VeloxRadius.PILL })
+      .clip(true)
+      .transition(VeloxMotion.floatingPanelTransition())
       .position({ x: Math.max(12, (this.canvasWidthVp - Math.min(this.canvasWidthVp - 24, 410)) / 2), y: 14 })
+      .bindSheet($$this.showAddSheet, this.buildAddWidgetSheet(), {
+        height: SheetSize.FIT_CONTENT,
+        dragBar: true,
+        blurStyle: BlurStyle.COMPONENT_THICK,
+        title: { title: this.t('keymap.editor.add') }
+      })
 
-      // Bottom Floating Inspector Bar (when a widget is selected in Edit Mode)
+      // Bottom Floating Inspector Bar
       if (this.editMode && this.getSelectedWidget() !== null) {
         Row({ space: VeloxSpacing.MD }) {
           Text(this.getSelectedWidget()!.label)
             .fontSize(12.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.getPalette().textPrimary)
+            .fontColor(VeloxColor.textPrimary)
 
           Row({ space: 4 }) {
             Text(this.t('keymap.editor.size'))
               .fontSize(11)
-              .fontColor(this.getPalette().textSecondary)
+              .fontColor(VeloxColor.textSecondary)
             Slider({
               value: this.getSelectedWidget()!.size_scale,
               min: 0.6,
@@ -663,7 +639,7 @@ export struct VirtualKeymapOverlay {
               step: 0.05
             })
               .width(86)
-              .selectedColor(this.getPalette().blueAccent)
+              .selectedColor(VeloxColor.blueAccent)
               .onChange((val: number) => {
                 this.updateSelectedWidget(undefined, undefined, val, undefined);
               })
@@ -673,7 +649,7 @@ export struct VirtualKeymapOverlay {
           Row({ space: 4 }) {
             Text(this.t('keymap.editor.opacity'))
               .fontSize(11)
-              .fontColor(this.getPalette().textSecondary)
+              .fontColor(VeloxColor.textSecondary)
             Slider({
               value: this.getSelectedWidget()!.opacity,
               min: 0.2,
@@ -681,7 +657,7 @@ export struct VirtualKeymapOverlay {
               step: 0.05
             })
               .width(86)
-              .selectedColor(this.getPalette().blueAccent)
+              .selectedColor(VeloxColor.blueAccent)
               .onChange((val: number) => {
                 this.updateSelectedWidget(undefined, undefined, undefined, val);
               })
@@ -693,7 +669,6 @@ export struct VirtualKeymapOverlay {
             buttonSize: 32,
             iconSize: 14,
             danger: true,
-            forceDark: true,
             onTap: () => {
               this.deleteSelectedWidget();
             }
@@ -701,22 +676,15 @@ export struct VirtualKeymapOverlay {
         }
         .padding({ left: 14, right: 12, top: 6, bottom: 6 })
         .borderRadius(VeloxRadius.PILL)
-        .backgroundColor(this.getPalette().glassFloating)
+        .backgroundColor(VeloxColor.glassFloating)
         .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, { colorMode: ThemeColorMode.DARK })
-        .border({ width: 0.8, color: this.getPalette().glassBorder, radius: VeloxRadius.PILL })
+        .border({ width: 0.8, color: VeloxColor.glassBorder, radius: VeloxRadius.PILL })
+        .clip(true)
+        .transition(VeloxMotion.floatingPanelTransition())
         .position({
           x: Math.max(12, (this.canvasWidthVp - Math.min(this.canvasWidthVp - 24, 420)) / 2),
           y: this.canvasHeightVp - 62
         })
-      }
-
-      // Centered Add Key / Macro Sheet
-      if (this.editMode && this.showAddSheet) {
-        Stack({ alignContent: Alignment.Center }) {
-          this.buildAddWidgetSheet(this.getPalette());
-        }
-        .width('100%')
-        .height('100%')
       }
     }
     .width('100%')

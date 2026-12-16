@@ -1,27 +1,19 @@
 import {
-  APP_STORAGE_SYSTEM_DARK,
-  APP_STORAGE_THEME_MODE,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxRadius,
-  VeloxSpacing,
-  VeloxThemeMode
+  VeloxSpacing
 } from '../tokens/VeloxTokens';
 
 /**
- * Liquid-Glass Surface using official ArkUI BlurStyle.COMPONENT_ULTRA_THIN
- * with RokBot Sand glassFloating (#781E2028 / #80FFFFFF) and glassBorder (#26FCFCFC / #16141414).
+ * Native HarmonyOS BlurStyle glass surface that automatically adapts to Light/Dark ColorMode
+ * and WithTheme scopes.
  */
 @Component
 export struct GlassSurface {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
-  @Prop cornerRadius: number = VeloxRadius.LG;
+  @Prop cornerRadius: Length = VeloxRadius.LG;
   @Prop surfacePadding: number = VeloxSpacing.LG;
-  @Prop borderColorOverride: string = '';
-  @Prop borderWidthVal: number = 0.8;
-  @Prop forceDarkGlass: boolean = true;
+  @Prop borderColorOverride: ResourceColor = VeloxColor.glassBorder;
+  @Prop borderWidthVal: number = 0.6;
   @Prop shadowRadius: number = 22;
 
   @BuilderParam content: () => void = this.emptyBuilder;
@@ -30,33 +22,26 @@ export struct GlassSurface {
   private emptyBuilder(): void {
   }
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDarkGlass) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
   build() {
     Column() {
       this.content();
     }
     .padding(this.surfacePadding)
     .borderRadius(this.cornerRadius)
-    .backgroundColor(this.getPalette().glassFloating)
+    .backgroundColor(VeloxColor.glassFloating)
     .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THIN, {
-      colorMode: this.getPalette().isDark ? ThemeColorMode.DARK : ThemeColorMode.LIGHT,
+      colorMode: ThemeColorMode.SYSTEM,
       adaptiveColor: AdaptiveColor.DEFAULT,
       scale: 1.0
     })
     .border({
       width: this.borderWidthVal,
-      color: this.borderColorOverride.length > 0 ? this.borderColorOverride : this.getPalette().glassBorder,
+      color: this.borderColorOverride,
       radius: this.cornerRadius
     })
     .shadow({
       radius: this.shadowRadius,
-      color: this.getPalette().glassShadow,
+      color: VeloxColor.glassShadow,
       offsetX: 0,
       offsetY: 8
     })

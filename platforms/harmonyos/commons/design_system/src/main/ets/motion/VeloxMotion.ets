@@ -2,13 +2,8 @@ import { curves } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
 
 /**
- * Velox Remote Canonical Native Spring Physics & Tactile Helpers for HarmonyOS NEXT.
- * Harmonic oscillator parameters matching docs/DESIGN_SYSTEM.md:
- *   SNAPPY:           R = 0.28s, zeta = 0.82
- *   DRAWER:           R = 0.38s, zeta = 0.84
- *   DOCK_SNAP:        R = 0.42s, zeta = 0.76
- *   INTERACTIVE_DRAG: R = 0.15s, zeta = 0.86, overlap = 0.25
- *   TELEMETRY_TICK:   R = 0.22s, zeta = 1.00
+ * Velox Remote Official HarmonyOS Spring Physics, Symbol Effects & Numeric Flip Transitions.
+ * Built strictly on @kit.ArkUI curves, ClickEffect, TransitionEffect, SymbolEffect, and NumericTextTransition.
  */
 export class VeloxMotion {
   static readonly SNAPPY: ICurve = curves.springMotion(0.28, 0.82);
@@ -27,6 +22,8 @@ export class VeloxMotion {
 
   private static cachedInlineCardTransition: TransitionEffect | null = null;
   private static cachedExpandRevealTransition: TransitionEffect | null = null;
+  private static cachedFloatingPanelTransition: TransitionEffect | null = null;
+  private static cachedNumericFlip: NumericTextTransition | null = null;
 
   static tactileLight(): ClickEffect {
     return {
@@ -45,9 +42,9 @@ export class VeloxMotion {
   static inlineCardTransition(): TransitionEffect {
     if (VeloxMotion.cachedInlineCardTransition === null) {
       VeloxMotion.cachedInlineCardTransition = TransitionEffect.OPACITY
-        .combine(TransitionEffect.translate({ y: 6 }))
-        .combine(TransitionEffect.scale({ x: 0.98, y: 0.98 }))
-        .animation({ curve: curves.springMotion(0.24, 0.90) });
+        .combine(TransitionEffect.translate({ y: 8 }))
+        .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
+        .animation({ curve: VeloxMotion.SNAPPY });
     }
     return VeloxMotion.cachedInlineCardTransition;
   }
@@ -55,10 +52,43 @@ export class VeloxMotion {
   static expandRevealTransition(): TransitionEffect {
     if (VeloxMotion.cachedExpandRevealTransition === null) {
       VeloxMotion.cachedExpandRevealTransition = TransitionEffect.OPACITY
-        .combine(TransitionEffect.translate({ y: -4 }))
-        .animation({ curve: curves.springMotion(0.24, 0.90) });
+        .combine(TransitionEffect.translate({ y: -6 }))
+        .combine(TransitionEffect.scale({ x: 0.98, y: 0.98 }))
+        .animation({ curve: VeloxMotion.SNAPPY });
     }
     return VeloxMotion.cachedExpandRevealTransition;
+  }
+
+  static floatingPanelTransition(): TransitionEffect {
+    if (VeloxMotion.cachedFloatingPanelTransition === null) {
+      VeloxMotion.cachedFloatingPanelTransition = TransitionEffect.OPACITY
+        .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+        .combine(TransitionEffect.translate({ y: 12 }))
+        .animation({ curve: VeloxMotion.DRAWER });
+    }
+    return VeloxMotion.cachedFloatingPanelTransition;
+  }
+
+  static numericFlip(): NumericTextTransition {
+    if (VeloxMotion.cachedNumericFlip === null) {
+      VeloxMotion.cachedNumericFlip = new NumericTextTransition({
+        flipDirection: FlipDirection.DOWN,
+        enableBlur: true
+      });
+    }
+    return VeloxMotion.cachedNumericFlip;
+  }
+
+  static symbolBounce(): BounceSymbolEffect {
+    return new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP);
+  }
+
+  static symbolReplace(): ReplaceSymbolEffect {
+    return new ReplaceSymbolEffect(EffectScope.WHOLE);
+  }
+
+  static symbolScale(): ScaleSymbolEffect {
+    return new ScaleSymbolEffect(EffectScope.WHOLE, EffectDirection.UP);
   }
 
   static hapticTap(): void {

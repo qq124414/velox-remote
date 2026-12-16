@@ -1,6 +1,5 @@
 import {
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxMotion,
   VeloxRadius,
   VeloxSpacing
@@ -9,8 +8,8 @@ import { veloxCore, VxGamepadButton } from '@velox/core_napi';
 import { HardwareInputBridge } from '../input/HardwareInputBridge';
 
 /**
- * Ergonomic Dual-Thumbstick + ABXY + D-Pad + LB/LT + RB/RT + Back/Guide/Start Overlay.
- * Uses calm translucent RokBot Sand liquid-glass surfaces and feeds vx_client_send_gamepad directly.
+ * Ergonomic Dual-Thumbstick + ABXY + D-Pad + Shoulder Overlay.
+ * Uses native system colors/radii and spring return physics.
  */
 @Component
 export struct VirtualGamepadOverlay {
@@ -33,10 +32,6 @@ export struct VirtualGamepadOverlay {
 
   private readonly stickRadius: number = 46;
   private readonly inputBridge: HardwareInputBridge = new HardwareInputBridge();
-
-  private getPalette(): VeloxColorPalette {
-    return resolveVeloxPalette('dark', true);
-  }
 
   private emitGamepad(): void {
     veloxCore.sendGamepad(
@@ -91,7 +86,7 @@ export struct VirtualGamepadOverlay {
     }
     const touch: TouchObject = evt.touches[0];
     if (evt.type === TouchType.Up || evt.type === TouchType.Cancel) {
-      animateTo({ curve: VeloxMotion.SNAPPY }, () => {
+      this.getUIContext().animateTo({ curve: VeloxMotion.SNAPPY }, () => {
         if (isLeft) {
           this.leftStickActive = false;
           this.leftKnobOffsetX = 0;
@@ -140,22 +135,25 @@ export struct VirtualGamepadOverlay {
   }
 
   @Builder
-  private buildFaceButton(label: string, bit: number, accentHex: string, size: number = 46) {
+  private buildFaceButton(label: string, bit: number, accentColor: ResourceColor, size: number = 46) {
     Stack({ alignContent: Alignment.Center }) {
       Text(label)
         .fontSize(15)
         .fontWeight(FontWeight.Bold)
-        .fontColor((this.buttonsMask & bit) !== 0 ? this.getPalette().accentText : this.getPalette().textPrimary)
+        .fontColor((this.buttonsMask & bit) !== 0 ? VeloxColor.textOnPrimary : VeloxColor.textPrimary)
     }
     .width(size)
     .height(size)
     .borderRadius(VeloxRadius.PILL)
-    .backgroundColor((this.buttonsMask & bit) !== 0 ? accentHex : this.getPalette().glassFloating)
+    .backgroundColor((this.buttonsMask & bit) !== 0 ? accentColor : VeloxColor.glassFloating)
     .border({
       width: 1.2,
-      color: (this.buttonsMask & bit) !== 0 ? '#FFFFFF' : this.getPalette().glassBorder,
+      color: (this.buttonsMask & bit) !== 0 ? Color.White : VeloxColor.glassBorder,
       radius: VeloxRadius.PILL
     })
+    .clip(true)
+    .scale({ x: (this.buttonsMask & bit) !== 0 ? 0.94 : 1.0, y: (this.buttonsMask & bit) !== 0 ? 0.94 : 1.0 })
+    .animation({ curve: VeloxMotion.SNAPPY })
     .opacity((this.buttonsMask & bit) !== 0 ? 0.88 : this.overlayOpacityResting + 0.14)
     .onTouch((evt: TouchEvent) => {
       if (evt.type === TouchType.Down) {
@@ -172,17 +170,20 @@ export struct VirtualGamepadOverlay {
       Text(label)
         .fontSize(12)
         .fontWeight(FontWeight.Medium)
-        .fontColor(pressed ? this.getPalette().accentText : this.getPalette().textPrimary)
+        .fontColor(pressed ? VeloxColor.textOnPrimary : VeloxColor.textPrimary)
     }
     .width(64)
     .height(34)
-    .borderRadius(VeloxRadius.SM)
-    .backgroundColor(pressed ? this.getPalette().accent : this.getPalette().glassFloating)
+    .borderRadius(VeloxRadius.MD)
+    .backgroundColor(pressed ? VeloxColor.accent : VeloxColor.glassFloating)
     .border({
       width: 0.8,
-      color: pressed ? this.getPalette().accent : this.getPalette().glassBorder,
-      radius: VeloxRadius.SM
+      color: pressed ? VeloxColor.accent : VeloxColor.glassBorder,
+      radius: VeloxRadius.MD
     })
+    .clip(true)
+    .scale({ x: pressed ? 0.94 : 1.0, y: pressed ? 0.94 : 1.0 })
+    .animation({ curve: VeloxMotion.SNAPPY })
     .opacity(pressed ? 0.88 : this.overlayOpacityResting + 0.12)
     .onTouch((evt: TouchEvent) => {
       if (evt.type === TouchType.Down) {
@@ -197,10 +198,10 @@ export struct VirtualGamepadOverlay {
   private buildAnalogStick(isLeft: boolean) {
     Stack({ alignContent: Alignment.Center }) {
       Circle({ width: (this.stickRadius + 14) * 2, height: (this.stickRadius + 14) * 2 })
-        .fill('rgba(30, 32, 40, 0.42)')
+        .fill(VeloxColor.glassFloating)
         .stroke((isLeft ? this.leftStickActive : this.rightStickActive)
-          ? this.getPalette().blueAccent
-          : this.getPalette().glassBorder)
+          ? VeloxColor.blueAccent
+          : VeloxColor.glassBorder)
         .strokeWidth(1.2)
 
       Stack({ alignContent: Alignment.Center }) {
@@ -208,20 +209,21 @@ export struct VirtualGamepadOverlay {
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
           .fontColor((isLeft ? this.leftStickActive : this.rightStickActive)
-            ? this.getPalette().accentText
-            : this.getPalette().textPrimary)
+            ? VeloxColor.textOnPrimary
+            : VeloxColor.textPrimary)
       }
       .width(44)
       .height(44)
       .borderRadius(VeloxRadius.PILL)
       .backgroundColor((isLeft ? this.leftStickActive : this.rightStickActive)
-        ? this.getPalette().accent
-        : 'rgba(245, 245, 247, 0.22)')
+        ? VeloxColor.accent
+        : VeloxColor.glassChip)
       .border({
         width: 1.0,
-        color: this.getPalette().glassChipBorder,
+        color: VeloxColor.glassChipBorder,
         radius: VeloxRadius.PILL
       })
+      .clip(true)
       .translate({
         x: isLeft ? this.leftKnobOffsetX : this.rightKnobOffsetX,
         y: isLeft ? this.leftKnobOffsetY : this.rightKnobOffsetY
@@ -241,17 +243,20 @@ export struct VirtualGamepadOverlay {
       Text(label)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor((this.buttonsMask & bit) !== 0 ? this.getPalette().accentText : this.getPalette().textPrimary)
+        .fontColor((this.buttonsMask & bit) !== 0 ? VeloxColor.textOnPrimary : VeloxColor.textPrimary)
     }
     .width(36)
     .height(36)
-    .borderRadius(VeloxRadius.XS)
-    .backgroundColor((this.buttonsMask & bit) !== 0 ? this.getPalette().accent : this.getPalette().glassFloating)
+    .borderRadius(VeloxRadius.SM)
+    .backgroundColor((this.buttonsMask & bit) !== 0 ? VeloxColor.accent : VeloxColor.glassFloating)
     .border({
       width: 0.8,
-      color: this.getPalette().glassBorder,
-      radius: VeloxRadius.XS
+      color: VeloxColor.glassBorder,
+      radius: VeloxRadius.SM
     })
+    .clip(true)
+    .scale({ x: (this.buttonsMask & bit) !== 0 ? 0.94 : 1.0, y: (this.buttonsMask & bit) !== 0 ? 0.94 : 1.0 })
+    .animation({ curve: VeloxMotion.SNAPPY })
     .opacity((this.buttonsMask & bit) !== 0 ? 0.88 : this.overlayOpacityResting + 0.1)
     .onTouch((evt: TouchEvent) => {
       if (evt.type === TouchType.Down) {
@@ -317,12 +322,12 @@ export struct VirtualGamepadOverlay {
           this.buildAnalogStick(false);
 
           Column({ space: 4 }) {
-            this.buildFaceButton('Y', VxGamepadButton.Y, this.getPalette().warning);
+            this.buildFaceButton('Y', VxGamepadButton.Y, VeloxColor.warning);
             Row({ space: 42 }) {
-              this.buildFaceButton('X', VxGamepadButton.X, this.getPalette().blueAccent);
-              this.buildFaceButton('B', VxGamepadButton.B, this.getPalette().danger);
+              this.buildFaceButton('X', VxGamepadButton.X, VeloxColor.blueAccent);
+              this.buildFaceButton('B', VxGamepadButton.B, VeloxColor.danger);
             }
-            this.buildFaceButton('A', VxGamepadButton.A, this.getPalette().success);
+            this.buildFaceButton('A', VxGamepadButton.A, VeloxColor.success);
           }
           .alignItems(HorizontalAlign.Center)
         }

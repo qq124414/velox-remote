@@ -7,7 +7,6 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   APP_STORAGE_BREAKPOINT,
   APP_STORAGE_LANGUAGE_MODE,
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_SYSTEM_LANGUAGE,
   APP_STORAGE_THEME_MODE,
   VeloxLanguageMode,
@@ -27,17 +26,22 @@ export const APP_STORAGE_RECEIVE_DIR: string = 'veloxReceiveDir';
 export const APP_STORAGE_DEVICE_NAME: string = 'veloxDeviceName';
 
 /**
- * Window, Theme ColorMode & Background Task Controller exposed by EntryAbility.
+ * Window, Native ColorMode & Background Task Controller exposed by EntryAbility.
+ * Delegates Light/Dark resource resolution 100% to HarmonyOS ApplicationContext.setColorMode()
+ * and system semantic resources ($r('sys.color.*')).
  */
 export class EntryWindowController {
   private mainWindow: window.Window | undefined = undefined;
   private abilityContext: common.UIAbilityContext | undefined = undefined;
   private backgroundRunning: boolean = false;
   private immersiveActive: boolean = false;
+  private effectiveDark: boolean = false;
 
-  public attach(ctx: common.UIAbilityContext, win: window.Window): void {
+  public attach(ctx: common.UIAbilityContext, win: window.Window, initialDark: boolean): void {
     this.abilityContext = ctx;
     this.mainWindow = win;
+    this.effectiveDark = initialDark;
+    this.updateSystemBarContrast(initialDark);
   }
 
   public detach(): void {
@@ -45,38 +49,58 @@ export class EntryWindowController {
     this.abilityContext = undefined;
   }
 
+  public syncEffectiveColorMode(colorMode: ConfigurationConstant.ColorMode | undefined): void {
+    if (colorMode === undefined) {
+      return;
+    }
+    this.effectiveDark = colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    if (!this.immersiveActive) {
+      this.updateSystemBarContrast(this.effectiveDark);
+    }
+  }
+
   public applyThemeMode(mode: VeloxThemeMode): void {
     AppStorage.setOrCreate<VeloxThemeMode>(APP_STORAGE_THEME_MODE, mode);
-    if (this.abilityContext) {
-      try {
-        const appCtx = this.abilityContext.getApplicationContext();
-        if (mode === 'dark') {
-          appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
-        } else if (mode === 'light') {
-          appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
-        } else {
-          appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
-        }
-      } catch (_err) {
-        // Ignore in previewer
-      }
+    if (!this.abilityContext) {
+      return;
     }
-    const sysDark: boolean = AppStorage.get<boolean>(APP_STORAGE_SYSTEM_DARK) ?? false;
-    const effectiveDark: boolean = mode === 'dark' || (mode === 'system' && sysDark);
-    this.updateSystemBarContrast(effectiveDark);
+    try {
+      const appCtx = this.abilityContext.getApplicationContext();
+      if (mode === 'dark') {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+        this.effectiveDark = true;
+      } else if (mode === 'light') {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+        this.effectiveDark = false;
+      } else {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+        this.effectiveDark =
+          this.abilityContext.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      }
+      if (!this.immersiveActive) {
+        this.updateSystemBarContrast(this.effectiveDark);
+      }
+    } catch (_err) {
+      // Ignore in previewer
+    }
   }
 
   public updateSystemBarContrast(isDark: boolean): void {
     if (!this.mainWindow) {
       return;
     }
-    const contentColor: string = isDark ? '#F5F5F7' : '#141414';
+    const contentColor: string = isDark ? '#FFFFFF' : '#182431';
     this.mainWindow.setWindowSystemBarProperties({
       statusBarColor: '#00000000',
       statusBarContentColor: contentColor,
       navigationBarColor: '#00000000',
       navigationBarContentColor: contentColor
     }).catch(() => {});
+    try {
+      this.mainWindow.setWindowBackgroundColor(isDark ? '#000000' : '#F1F3F5');
+    } catch (_err) {
+      // Optional on some window modes
+    }
   }
 
   public setStreamingImmersive(active: boolean): void {
@@ -92,9 +116,7 @@ export class EntryWindowController {
       if (active) {
         this.updateSystemBarContrast(true);
       } else {
-        const mode: VeloxThemeMode = AppStorage.get<VeloxThemeMode>(APP_STORAGE_THEME_MODE) ?? 'system';
-        const sysDark: boolean = AppStorage.get<boolean>(APP_STORAGE_SYSTEM_DARK) ?? false;
-        this.updateSystemBarContrast(mode === 'dark' || (mode === 'system' && sysDark));
+        this.updateSystemBarContrast(this.effectiveDark);
       }
     } catch (err) {
       hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'setStreamingImmersive failed: %{public}s', JSON.stringify(err));
@@ -149,7 +171,6 @@ export class EntryWindowController {
       if (transferring || streaming) {
         bgModes.push('dataTransfer');
       }
-      // API 12+ multi-mode continuous background task matching module.json5 backgroundModes
       backgroundTaskManager.startBackgroundRunning(this.abilityContext, bgModes, agent).then(() => {
         this.backgroundRunning = true;
         hilog.info(HILOG_DOMAIN, HILOG_TAG, 'Continuous background task started: %{public}s', bgModes.join(','));
@@ -182,8 +203,8 @@ export class EntryWindowController {
 export const entryWindowController: EntryWindowController = new EntryWindowController();
 
 /**
- * HarmonyOS NEXT Stage Model EntryAbility (docs/PLATFORM_WHITEPAPER_SPECS.md §3.3).
- * Follows system Light/Dark appearance & OS locale automatically by default.
+ * HarmonyOS NEXT Stage Model EntryAbility.
+ * Follows system Light/Dark appearance via native ColorMode & $r('sys.color.*').
  */
 export default class EntryAbility extends UIAbility {
   private updateBreakpointFromPx(widthPx: number): void {
@@ -213,7 +234,11 @@ export default class EntryAbility extends UIAbility {
   }
 
   onCreate(_want: Want, _launchParam: AbilityConstant.LaunchParam): void {
-    const isSystemDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    try {
+      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+    } catch (_err) {
+      // Ignore in previewer
+    }
     const sysLang: string = this.context.config.language && this.context.config.language.length > 0
       ? this.context.config.language
       : VeloxLocaleManager.detectSystemLanguage();
@@ -230,9 +255,7 @@ export default class EntryAbility extends UIAbility {
       // Directory already exists
     }
 
-    // Default appearance follows OS (System Light/Dark adaptive — never dark-locked)
     AppStorage.setOrCreate<VeloxThemeMode>(APP_STORAGE_THEME_MODE, 'system');
-    AppStorage.setOrCreate<boolean>(APP_STORAGE_SYSTEM_DARK, isSystemDark);
     AppStorage.setOrCreate<VeloxLanguageMode>(APP_STORAGE_LANGUAGE_MODE, 'system');
     AppStorage.setOrCreate<string>(APP_STORAGE_SYSTEM_LANGUAGE, sysLang);
     AppStorage.setOrCreate<boolean>(APP_STORAGE_STREAMING_ACTIVE, false);
@@ -256,12 +279,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
-    if (newConfig.colorMode !== undefined) {
-      const isSystemDark: boolean = newConfig.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-      AppStorage.setOrCreate<boolean>(APP_STORAGE_SYSTEM_DARK, isSystemDark);
-      const mode: VeloxThemeMode = AppStorage.get<VeloxThemeMode>(APP_STORAGE_THEME_MODE) ?? 'system';
-      entryWindowController.updateSystemBarContrast(mode === 'dark' || (mode === 'system' && isSystemDark));
-    }
+    entryWindowController.syncEffectiveColorMode(newConfig.colorMode);
     if (newConfig.language && newConfig.language.length > 0) {
       AppStorage.setOrCreate<string>(APP_STORAGE_SYSTEM_LANGUAGE, newConfig.language);
     }
@@ -269,11 +287,9 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((mainWindow: window.Window) => {
-      entryWindowController.attach(this.context, mainWindow);
-
+      const initialDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
       mainWindow.setWindowLayoutFullScreen(true).catch(() => {});
-      const isDark: boolean = AppStorage.get<boolean>(APP_STORAGE_SYSTEM_DARK) ?? false;
-      entryWindowController.updateSystemBarContrast(isDark);
+      entryWindowController.attach(this.context, mainWindow, initialDark);
 
       const props: window.WindowProperties = mainWindow.getWindowProperties();
       this.updateBreakpointFromPx(props.windowRect.width);

@@ -1,13 +1,10 @@
 import {
-  APP_STORAGE_SYSTEM_DARK,
-  APP_STORAGE_THEME_MODE,
-  resolveVeloxPalette,
-  VeloxColorPalette,
+  VeloxColor,
   VeloxRadius,
   VeloxSpacing,
-  VeloxThemeMode,
   VeloxTypography
 } from '../tokens/VeloxTokens';
+import { VeloxMotion } from '../motion/VeloxMotion';
 
 export type TelemetryHealth = 'good' | 'warn' | 'bad' | 'info' | 'neutral';
 
@@ -44,38 +41,27 @@ export function resolveLossHealth(lossPct: number): TelemetryHealth {
 }
 
 /**
- * Tabular-numeral streaming telemetry cell with restrained Sand semantic colors.
- * Uses fontFeature("'tnum' 1") for zero horizontal jitter at 120Hz+.
+ * Tabular-numeral streaming telemetry cell with official NumericTextTransition support for integer metrics.
  */
 @Component
 export struct TelemetryChip {
-  @StorageProp(APP_STORAGE_THEME_MODE) themeMode: VeloxThemeMode = 'system';
-  @StorageProp(APP_STORAGE_SYSTEM_DARK) systemIsDark: boolean = false;
-
   @Prop label: string = '';
   @Prop value: string = '';
   @Prop health: TelemetryHealth = 'neutral';
-  @Prop forceDark: boolean = true;
+  @Prop numericFlip: boolean = false;
 
-  private getPalette(): VeloxColorPalette {
-    if (this.forceDark) {
-      return resolveVeloxPalette('dark', true);
-    }
-    return resolveVeloxPalette(this.themeMode, this.systemIsDark);
-  }
-
-  private getValueColor(p: VeloxColorPalette): string {
+  private getValueColor(): ResourceColor {
     switch (this.health) {
       case 'good':
-        return p.success;
+        return VeloxColor.success;
       case 'warn':
-        return p.warning;
+        return VeloxColor.warning;
       case 'bad':
-        return p.danger;
+        return VeloxColor.danger;
       case 'info':
-        return p.blueAccent;
+        return VeloxColor.blueAccent;
       default:
-        return p.textPrimary;
+        return VeloxColor.textPrimary;
     }
   }
 
@@ -84,14 +70,15 @@ export struct TelemetryChip {
       Text(this.label)
         .fontSize(10)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.getPalette().textTertiary)
+        .fontColor(VeloxColor.textTertiary)
         .maxLines(1)
       Text(this.value)
         .fontSize(VeloxTypography.MONO_TELEMETRY_SIZE)
         .fontWeight(FontWeight.Medium)
         .lineHeight(VeloxTypography.MONO_TELEMETRY_LINE_HEIGHT)
-        .fontColor(this.getValueColor(this.getPalette()))
+        .fontColor(this.getValueColor())
         .fontFeature(VeloxTypography.TABULAR_NUMS)
+        .contentTransition(this.numericFlip ? VeloxMotion.numericFlip() : undefined)
         .maxLines(1)
     }
     .padding({
@@ -101,12 +88,13 @@ export struct TelemetryChip {
       bottom: 5
     })
     .borderRadius(VeloxRadius.SM)
-    .backgroundColor(this.getPalette().isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(20, 20, 20, 0.04)')
+    .backgroundColor(VeloxColor.glassChip)
     .border({
       width: 0.6,
-      color: this.getPalette().glassBorder,
+      color: VeloxColor.glassChipBorder,
       radius: VeloxRadius.SM
     })
+    .clip(true)
     .alignItems(HorizontalAlign.Start)
   }
 }

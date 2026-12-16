@@ -1,16 +1,11 @@
 export {
-  APP_STORAGE_SYSTEM_DARK,
   APP_STORAGE_THEME_MODE,
   formatByteSize,
   formatDeviceIdGrouped,
   formatPinGrouped,
   formatTargetInput,
   normalizeDigits,
-  resolveVeloxPalette,
-  VELOX_SAND_DARK,
-  VELOX_SAND_LIGHT,
   VeloxColor,
-  VeloxColorPalette,
   VeloxRadius,
   VeloxSpacing,
   VeloxThemeMode,
@@ -35,7 +30,7 @@ export {
   BreakpointType
 } from './src/main/ets/layout/BreakpointSystem';
 
-export { resolveVeloxSymbol, VeloxIcon } from './src/main/ets/components/VeloxIcon';
+export { resolveVeloxSymbol, VeloxIcon, VeloxSymbolEffectKind } from './src/main/ets/components/VeloxIcon';
 
 export { VeloxLogoMark } from './src/main/ets/components/VeloxLogoMark';
 

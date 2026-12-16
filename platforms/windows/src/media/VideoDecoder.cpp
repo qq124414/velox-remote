@@ -404,8 +404,9 @@ HRESULT VideoDecoder::DecodeSingleUnit(const QueuedAccessUnit& unit) {
             } else if (ev_type == METransformHaveOutput) {
                 HRESULT out_hr = S_OK;
                 DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr);
-            } else if (ev_type == METransformStreamChange) {
-                (void)NegotiateOutputType(unit.vx_flags);
+                if (out_hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+                    DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr);
+                }
             } else if (ev_type == MEError) {
                 ReleaseDecoderObjects();
                 return E_FAIL;
@@ -433,11 +434,13 @@ HRESULT VideoDecoder::DecodeSingleUnit(const QueuedAccessUnit& unit) {
             ev->GetType(&ev_type);
             if (ev_type == METransformHaveOutput) {
                 HRESULT out_hr = S_OK;
-                if (DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr)) {
+                bool emitted = DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr);
+                if (out_hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+                    emitted = DrainOneOutputSample(unit.pts_us, unit.vx_flags, t0, out_hr);
+                }
+                if (emitted) {
                     got_output = true;
                 }
-            } else if (ev_type == METransformStreamChange) {
-                (void)NegotiateOutputType(unit.vx_flags);
             } else if (ev_type == METransformNeedInput) {
                 ++mf_need_input_count_;
             } else if (ev_type == MEError) {
